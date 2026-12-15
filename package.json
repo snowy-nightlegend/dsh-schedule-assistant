@@ -1,0 +1,62 @@
+{
+  "name": "dsh-personal-calendar",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hourly personal calendar for DeepSeek Harness with manual editing and AI-assisted scheduling.",
+  "license": "MIT",
+  "author": "snowy-nightlegend",
+  "homepage": "https://github.com/snowy-nightlegend/dsh-personal-calendar#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/snowy-nightlegend/dsh-personal-calendar.git"
+  },
+  "bugs": {
+    "url": "https://github.com/snowy-nightlegend/dsh-personal-calendar/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "calendar",
+    "schedule",
+    "ai"
+  ],
+  "type": "module",
+  "icon": "icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "src",
+    "client.js",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "test"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test test/core.test.mjs"
+  }
+}

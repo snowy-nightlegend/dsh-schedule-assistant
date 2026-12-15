@@ -1,0 +1,528 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Readable } from 'node:stream'
+import {
+  CalendarError,
+  CalendarStore,
+  MAX_AI_TEXT_LENGTH,
+  addDaysKey,
+  buildAiPrompt,
+  defaultCalendarFile,
+  eventsOverlap,
+  findConflicts,
+  isValidDateKey,
+  normalizeCategoryLoose,
+  normalizeDateLoose,
+  normalizeEventInput,
+  normalizeTimeLoose,
+  parseAiPlanReply,
+  startOfWeekKey,
+  timeToMinutes,
+  weekdayNameZh,
+} from '../src/core.js'
+import { CalendarService, makeRoutes, makeTools } from '../index.js'
+
+const NOW = new Date('2026-12-15T02:30:00.000Z')
+
+function event(overrides = {}) {
+  return {
+    title: '项目评审',
+    date: '2026-12-16',
+    start: '09:00',
+    end: '10:30',
+    category: 'work',
+    notes: '',
+    ...overrides,
+  }
+}
+
+async function withStore(run, options = {}) {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-personal-calendar-'))
+  try {
+    let sequence = 0
+    const store = new CalendarStore(join(dir, 'events.json'), {
+      now: () => NOW,
+      idFactory: () => `evt_test_${++sequence}`,
+      ...options,
+    })
+    await run(store, dir)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+}
+
+test('date, weekday and time helpers handle local calendar values', () => {
+  assert.equal(isValidDateKey('2026-12-15'), true)
+  assert.equal(isValidDateKey('2026-02-30'), false)
+  assert.equal(isValidDateKey('2026-2-3'), false)
+  assert.equal(addDaysKey('2026-12-31', 1), '2027-01-01')
+  assert.equal(addDaysKey('2026-03-01', -1), '2026-02-28')
+  assert.equal(startOfWeekKey('2026-12-16'), '2026-12-14')
+  assert.equal(weekdayNameZh('2026-12-15', true), '周二')
+  assert.equal(timeToMinutes('09:30'), 570)
+  assert.equal(timeToMinutes('24:00'), 1440)
+  assert.equal(timeToMinutes('24:15'), null)
+  assert.equal(timeToMinutes('9:5'), null)
+  assert.equal(normalizeDateLoose('2026/12/5'), '2026-12-05')
+  assert.equal(normalizeDateLoose('2026年1月9日'), '2026-01-09')
+  assert.equal(normalizeTimeLoose('9:05'), '09:05')
+  assert.equal(normalizeTimeLoose('下午3点半'), '15:30')
+  assert.equal(normalizeTimeLoose('晚上8点'), '20:00')
+  assert.equal(normalizeTimeLoose('12:00'), '12:00')
+  assert.equal(normalizeCategoryLoose('工作'), 'work')
+  assert.equal(normalizeCategoryLoose('运动健康'), 'health')
+  assert.equal(normalizeCategoryLoose('unknown'), 'other')
+})
+
+test('normalizeEventInput validates and normalizes events', () => {
+  assert.deepEqual(normalizeEventInput({
+    title: '  晨会  ',
+    date: '2026-12-16',
+    start: '9:00',
+    end: '24:00',
+    category: 'work',
+    notes: '  准备周报  ',
+  }), {
+    title: '晨会',
+    date: '2026-12-16',
+    start: '09:00',
+    end: '24:00',
+    category: 'work',
+    notes: '准备周报',
+  })
+  assert.equal(normalizeEventInput(event({ category: 'not-a-category' })).category, 'other')
+  for (const bad of [
+    event({ title: '   ' }),
+    event({ title: 'x'.repeat(101) }),
+    event({ date: '2026-02-30' }),
+    event({ start: '10:00', end: '10:00' }),
+    event({ start: '11:00', end: '10:00' }),
+    event({ start: '24:00', end: '24:00' }),
+    event({ start: '25:00' }),
+    event({ notes: 'x'.repeat(1001) }),
+  ]) {
+    assert.throws(() => normalizeEventInput(bad), error => error instanceof CalendarError && error.code === 'VALIDATION')
+  }
+})
+
+test('conflict detection uses half-open intervals on the same date', () => {
+  const first = event({ id: 'a', start: '09:00', end: '10:00' })
+  const second = event({ id: 'b', start: '09:30', end: '11:00', title: '写周报' })
+  const adjacent = event({ id: 'c', start: '10:00', end: '11:00', title: '紧邻' })
+  const otherDay = event({ id: 'd', date: '2026-12-17', start: '09:00', end: '10:00' })
+  assert.equal(eventsOverlap(first, second), true)
+  assert.equal(eventsOverlap(first, adjacent), false)
+  assert.equal(eventsOverlap(first, otherDay), false)
+  assert.deepEqual(findConflicts(first, [first, second, adjacent, otherDay]).map(item => item.id), ['b'])
+  assert.deepEqual(findConflicts(first, [first, second], 'a').map(item => item.id), ['b'])
+})
+
+test('store persists CRUD atomically and keeps a corrupt file untouched', async () => {
+  await withStore(async (store, dir) => {
+    const created = await store.create(event(), { source: 'manual' })
+    assert.equal(created.id, 'evt_test_1')
+    assert.equal(created.source, 'manual')
+    assert.equal(created.createdAt, NOW.toISOString())
+
+    const raw = JSON.parse(await readFile(join(dir, 'events.json'), 'utf8'))
+    assert.equal(raw.version, 1)
+    assert.equal(raw.events.length, 1)
+
+    const reloaded = new CalendarStore(join(dir, 'events.json'))
+    assert.equal((await reloaded.list()).length, 1)
+
+    const updated = await store.update(created.id, { title: '项目评审（改期）', start: '10:00', end: '11:00' })
+    assert.equal(updated.title, '项目评审（改期）')
+    assert.equal(updated.start, '10:00')
+    assert.equal(updated.createdAt, created.createdAt)
+    assert.equal(updated.updatedAt, NOW.toISOString())
+
+    await assert.rejects(store.update('missing', { title: 'x' }), error => error.code === 'NOT_FOUND' && error.status === 404)
+    await assert.rejects(store.remove('missing'), error => error.code === 'NOT_FOUND')
+
+    const removed = await store.remove(created.id)
+    assert.equal(removed.id, created.id)
+    assert.deepEqual(await store.list(), [])
+
+    const file = join(dir, 'events.json')
+    await writeFile(file, '{broken json', 'utf8')
+    await assert.rejects(store.list(), error => error.code === 'DATA_CORRUPT')
+    assert.equal(await readFile(file, 'utf8'), '{broken json')
+    await assert.rejects(store.create(event()), error => error.code === 'DATA_CORRUPT')
+    assert.equal(await readFile(file, 'utf8'), '{broken json')
+  })
+})
+
+test('store serializes concurrent writes and createMany skips duplicates', async () => {
+  await withStore(async store => {
+    await Promise.all([
+      store.create(event({ start: '09:00', end: '10:00', title: 'A' })),
+      store.create(event({ start: '10:00', end: '11:00', title: 'B' })),
+      store.create(event({ start: '11:00', end: '12:00', title: 'C' })),
+    ])
+    assert.deepEqual((await store.list()).map(item => item.title), ['A', 'B', 'C'])
+    const result = await store.createMany([
+      event({ start: '09:00', end: '10:00', title: 'A' }),
+      event({ start: '13:00', end: '14:00', title: 'D' }),
+      event({ start: '13:00', end: '14:00', title: 'D' }),
+    ], { source: 'ai' })
+    assert.equal(result.events.length, 1)
+    assert.equal(result.events[0].title, 'D')
+    assert.equal(result.events[0].source, 'ai')
+    assert.equal(result.skipped, 2)
+    assert.equal((await store.list()).length, 4)
+  })
+})
+
+test('parseAiPlanReply tolerates fences, repairs normalized fields, and reports invalid items', () => {
+  const reply = [
+    'Here is the plan:',
+    '```json',
+    JSON.stringify({
+      summary: ' 明天两项安排 ',
+      events: [
+        { title: '项目评审', date: '2026/12/16', start: '上午9:00', end: '10:30', category: '工作', notes: '' },
+        { title: '写周报', date: '2026-12-16', start: '14:00', end: '15:00', category: 'study', notes: '整理本周进度' },
+        { title: '项目评审', date: '2026-12-16', start: '09:00', end: '10:30', category: 'work' },
+        { title: '', date: '2026-12-16', start: '16:00', end: '17:00' },
+        { title: '坏时间', date: '2026-12-16', start: '18:00', end: '17:00' },
+      ],
+      warnings: ['其中一项时间不明确'],
+    }),
+    '```',
+  ].join('\n')
+  const plan = parseAiPlanReply(reply)
+  assert.equal(plan.summary, '明天两项安排')
+  assert.equal(plan.events.length, 2)
+  assert.deepEqual(plan.events[0], {
+    title: '项目评审',
+    date: '2026-12-16',
+    start: '09:00',
+    end: '10:30',
+    category: 'work',
+    notes: '',
+  })
+  assert.equal(plan.events[1].notes, '整理本周进度')
+  assert.equal(plan.warnings[0], '其中一项时间不明确')
+  assert.ok(plan.warnings.some(item => item.includes('第 4 条建议已忽略')))
+  assert.ok(plan.warnings.some(item => item.includes('第 5 条建议已忽略')))
+
+  const arrayPlan = parseAiPlanReply('[{"title":"午餐","date":"2026-12-16","start":"12:00","end":"13:00","category":"生活"}]')
+  assert.equal(arrayPlan.events.length, 1)
+  assert.equal(arrayPlan.events[0].category, 'life')
+
+  assert.throws(() => parseAiPlanReply('not json'), error => error instanceof CalendarError && error.code === 'AI_BAD_JSON')
+  assert.throws(() => parseAiPlanReply('{"summary":"x"}'), error => error.code === 'AI_BAD_JSON')
+})
+
+test('buildAiPrompt includes today, reference date, date table, existing events and user text', () => {
+  const prompt = buildAiPrompt({
+    text: '明天上午9点评审',
+    today: '2026-12-15',
+    referenceDate: '2026-12-16',
+    nowText: '2026/12/15 10:30:00',
+    timezone: 'Asia/Shanghai',
+    offsetMinutes: -480,
+    events: [event({ title: '健身', date: '2026-12-16', start: '19:00', end: '20:00', category: 'health' })],
+  })
+  assert.match(prompt.system, /只输出一个 JSON 对象/)
+  assert.match(prompt.system, /24:00/)
+  assert.match(prompt.user, /今天：2026-12-15 周二/)
+  assert.match(prompt.user, /所选参考日：2026-12-16 周三/)
+  assert.match(prompt.user, /2026-12-16 周三 所选参考日/)
+  assert.match(prompt.user, /2026-12-16 19:00-20:00 \[health\] 健身/)
+  assert.match(prompt.user, /UTC\+08:00/)
+  assert.match(prompt.user, /明天上午9点评审/)
+})
+
+function jsonReply(value) {
+  return JSON.stringify(value)
+}
+
+function fakeLlm(reply) {
+  const calls = []
+  const llm = {
+    calls,
+    async prepareCall(config, signal) {
+      return {
+        config: { ...config },
+        async *stream(options) {
+          calls.push({ config, options })
+          const text = typeof reply === 'function' ? reply(options) : reply
+          yield { type: 'text-delta', index: 0, text }
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      }
+    },
+  }
+  return llm
+}
+
+test('CalendarService.aiPlan calls the default model, parses and flags conflicts', async () => {
+  await withStore(async store => {
+    await store.create(event({ title: '已有评审', start: '09:30', end: '10:30' }), { source: 'manual' })
+    const reply = jsonReply({
+      summary: '明天上午两项安排',
+      events: [
+        { title: '评审', date: '2026-12-16', start: '09:00', end: '10:00', category: 'work', notes: '' },
+        { title: '写周报', date: '2026-12-16', start: '09:30', end: '11:00', category: 'work', notes: '' },
+      ],
+      warnings: ['请确认会议时长'],
+    })
+    const llm = fakeLlm(reply)
+    const service = new CalendarService(store, {
+      getLlm: () => llm,
+      getDefaultModel: () => ({ currentSelection: () => ({ provider: 'fake', model: 'fake-1' }) }),
+      now: () => NOW,
+    })
+    const plan = await service.aiPlan({
+      text: '明天上午9点项目评审，9点半写周报',
+      today: '2026-12-15',
+      referenceDate: '2026-12-16',
+      nowText: '2026-12-15 10:30',
+      timezone: 'Asia/Shanghai',
+      offsetMinutes: -480,
+    })
+    assert.equal(plan.summary, '明天上午两项安排')
+    assert.equal(plan.meta.provider, 'fake')
+    assert.equal(plan.meta.model, 'fake-1')
+    assert.equal(plan.events.length, 2)
+    assert.equal(plan.events[0].conflicts.length, 1)
+    assert.equal(plan.events[0].conflicts[0].title, '已有评审')
+    assert.equal(plan.events[1].conflicts.length, 1)
+    assert.ok(plan.warnings.some(item => item.includes('已有评审')))
+    assert.ok(plan.warnings.some(item => item.includes('时间重叠')))
+    assert.ok(plan.warnings.includes('请确认会议时长'))
+    assert.equal(llm.calls.length, 1)
+    assert.equal(llm.calls[0].config.provider, 'fake')
+    assert.equal(llm.calls[0].config.model, 'fake-1')
+    assert.equal(llm.calls[0].options.messages[0].role, 'user')
+    assert.match(llm.calls[0].options.system, /日程规划助手/)
+    assert.equal((await store.list()).length, 1, 'AI planning must not write events')
+
+    const duplicateService = new CalendarService(store, {
+      getLlm: () => fakeLlm(jsonReply({
+        summary: '重复项',
+        events: [{ title: '已有评审', date: '2026-12-16', start: '09:30', end: '10:30', category: 'work', notes: '' }],
+        warnings: [],
+      })),
+      getDefaultModel: () => ({ currentSelection: () => ({ provider: 'fake', model: 'fake-1' }) }),
+      now: () => NOW,
+    })
+    const duplicatePlan = await duplicateService.aiPlan({ text: '明天九点半已有评审', today: '2026-12-15', referenceDate: '2026-12-16' })
+    assert.equal(duplicatePlan.events[0].duplicate, true)
+    assert.deepEqual(duplicatePlan.events[0].conflicts, [])
+    assert.ok(duplicatePlan.warnings.some(item => item.includes('完全相同')))
+  })
+})
+
+test('CalendarService.aiPlan falls back to the first registered model and surfaces failures', async () => {
+  await withStore(async store => {
+    const llm = {
+      prepareCall: undefined,
+      async listProviders() { return [{ id: 'p1', name: 'Provider' }] },
+      async listModels(provider) { return [{ provider, id: 'fallback-model' }] },
+      async *stream(options) {
+        assert.equal(options.provider, 'p1')
+        assert.equal(options.model, 'fallback-model')
+        yield { type: 'text-delta', index: 0, text: jsonReply({ summary: '好', events: [{ title: '午餐', date: '2026-12-16', start: '12:00', end: '13:00' }], warnings: [] }) }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      },
+    }
+    const service = new CalendarService(store, { getLlm: () => llm, getDefaultModel: () => undefined, now: () => NOW })
+    const plan = await service.aiPlan({ text: '明天中午十二点午餐', today: '2026-12-15', referenceDate: '2026-12-15' })
+    assert.equal(plan.meta.model, 'fallback-model')
+    assert.equal(plan.events.length, 1)
+
+    const noModel = new CalendarService(store, { getLlm: () => undefined, now: () => NOW })
+    await assert.rejects(noModel.aiPlan({ text: 'x' }), error => error.code === 'AI_UNAVAILABLE' && error.status === 503)
+    await assert.rejects(service.aiPlan({ text: '   ' }), error => error.code === 'VALIDATION')
+    await assert.rejects(service.aiPlan({ text: 'x'.repeat(MAX_AI_TEXT_LENGTH + 1) }), error => error.code === 'VALIDATION')
+
+    const errorLlm = {
+      async *stream() {
+        yield { type: 'finish', reason: { kind: 'error', failure: { code: 'HTTP_500', message: 'boom' } } }
+      },
+    }
+    const broken = new CalendarService(store, { getLlm: () => errorLlm, getDefaultModel: () => ({ currentSelection: () => ({ provider: 'p', model: 'm' }) }), now: () => NOW })
+    await assert.rejects(broken.aiPlan({ text: '明天开会' }), error => error.code === 'AI_REQUEST_FAILED' && error.message.includes('boom'))
+
+    const emptyLlm = fakeLlm('{"summary":"没有结果","events":[],"warnings":["缺少时间"]}')
+    const empty = new CalendarService(store, { getLlm: () => emptyLlm, getDefaultModel: () => ({ currentSelection: () => ({ provider: 'p', model: 'm' }) }), now: () => NOW })
+    await assert.rejects(empty.aiPlan({ text: '安排一下' }), error => error.code === 'AI_NO_EVENTS')
+  })
+})
+
+test('CalendarService.aiPlan distinguishes timeout from caller cancellation', async () => {
+  await withStore(async store => {
+    function hangingLlm() {
+      return {
+        async *stream(options) {
+          await new Promise((resolve, reject) => {
+            const abort = () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+            if (options.signal.aborted) abort()
+            else options.signal.addEventListener('abort', abort, { once: true })
+          })
+          yield { type: 'finish', reason: { kind: 'stop' } }
+        },
+      }
+    }
+    const deps = {
+      getLlm: hangingLlm,
+      getDefaultModel: () => ({ currentSelection: () => ({ provider: 'p', model: 'm' }) }),
+      now: () => NOW,
+    }
+    const timed = new CalendarService(store, { ...deps, aiTimeoutMs: 30 })
+    await assert.rejects(timed.aiPlan({ text: '明天上午开会' }), error => error.code === 'AI_TIMEOUT' && error.status === 504)
+
+    const caller = new AbortController()
+    const patient = new CalendarService(store, { ...deps, aiTimeoutMs: 500 })
+    setTimeout(() => caller.abort(), 20)
+    await assert.rejects(patient.aiPlan({ text: '明天上午开会' }, caller.signal), error => error.code === 'AI_ABORTED')
+  })
+})
+
+test('CalendarService.handleAction shares create/update/delete/list/createMany behavior', async () => {
+  await withStore(async store => {
+    const service = new CalendarService(store, { now: () => NOW })
+    const created = await service.handleAction({ action: 'create', event: event() })
+    assert.equal(created.event.id, 'evt_test_1')
+    const updated = await service.handleAction({ action: 'update', id: created.event.id, patch: { notes: '带电脑' } })
+    assert.equal(updated.event.notes, '带电脑')
+    const listed = await service.handleAction({ action: 'list', from: '2026-12-16', to: '2026-12-16' })
+    assert.equal(listed.count, 1)
+    const batch = await service.handleAction({ action: 'createMany', events: [event(), event({ date: '2026-12-17', title: '第二天' })] })
+    assert.equal(batch.count, 1)
+    assert.equal(batch.skipped, 1)
+    const deleted = await service.handleAction({ action: 'delete', id: created.event.id })
+    assert.equal(deleted.deleted, true)
+    await assert.rejects(service.handleAction({ action: 'unknown' }), error => error.code === 'VALIDATION')
+  })
+})
+
+function fakeRequest(method, url, body, headers = {}) {
+  const chunks = body === undefined ? [] : [Buffer.from(body)]
+  const req = Readable.from(chunks)
+  req.method = method
+  req.url = url
+  req.headers = headers
+  return req
+}
+
+function fakeResponse() {
+  return {
+    status: 0,
+    headers: {},
+    body: '',
+    writeHead(status, headers) { this.status = status; this.headers = headers },
+    end(text) { this.body = text ?? '' },
+  }
+}
+
+test('HTTP routes return JSON for state, mutations, method errors and malformed bodies', async () => {
+  await withStore(async store => {
+    const service = new CalendarService(store, { now: () => NOW })
+    const [stateRoute, actionRoute] = makeRoutes(service)
+    assert.equal(stateRoute.path, '/api/personal-calendar/state')
+    assert.equal(actionRoute.path, '/api/personal-calendar/action')
+
+    let res = fakeResponse()
+    await stateRoute.handler(fakeRequest('GET', '/api/personal-calendar/state'), res)
+    assert.equal(res.status, 200)
+    assert.equal(JSON.parse(res.body).ok, true)
+    assert.deepEqual(JSON.parse(res.body).events, [])
+    assert.equal(res.headers['cache-control'], 'no-store')
+
+    res = fakeResponse()
+    await stateRoute.handler(fakeRequest('POST', '/api/personal-calendar/state'), res)
+    assert.equal(res.status, 405)
+    assert.equal(JSON.parse(res.body).ok, false)
+
+    res = fakeResponse()
+    await actionRoute.handler(fakeRequest('POST', '/api/personal-calendar/action', JSON.stringify({ action: 'create', event: event() }), { 'content-type': 'application/json' }), res)
+    assert.equal(res.status, 200)
+    assert.equal(JSON.parse(res.body).event.title, '项目评审')
+
+    res = fakeResponse()
+    await actionRoute.handler(fakeRequest('POST', '/api/personal-calendar/action', '{}', { 'content-type': 'text/plain' }), res)
+    assert.equal(res.status, 415)
+
+    res = fakeResponse()
+    await actionRoute.handler(fakeRequest('POST', '/api/personal-calendar/action', '{bad', { 'content-type': 'application/json' }), res)
+    assert.equal(res.status, 400)
+
+    res = fakeResponse()
+    await actionRoute.handler(fakeRequest('POST', '/api/personal-calendar/action', JSON.stringify({ action: 'delete', id: 'missing' }), { 'content-type': 'application/json' }), res)
+    assert.equal(res.status, 404)
+    assert.equal(JSON.parse(res.body).code, 'NOT_FOUND')
+
+    res = fakeResponse()
+    await actionRoute.handler(fakeRequest('POST', '/api/personal-calendar/action', JSON.stringify({ action: 'aiPlan', text: '明天开会' }), { 'content-type': 'application/json' }), res)
+    assert.equal(res.status, 503)
+    assert.equal(JSON.parse(res.body).code, 'AI_UNAVAILABLE')
+  })
+})
+
+test('agent tools use the shared service and return structured failures', async () => {
+  await withStore(async store => {
+    const service = new CalendarService(store, { now: () => NOW })
+    const tools = makeTools(service)
+    assert.deepEqual(tools.map(tool => tool.name), [
+      'calendar_list',
+      'calendar_create',
+      'calendar_update',
+      'calendar_delete',
+      'calendar_ai_plan',
+      'calendar_apply_plan',
+    ])
+    for (const tool of tools) {
+      assert.equal(typeof tool.execute, 'function')
+      assert.equal(typeof tool.output.render, 'function')
+      assert.equal(tool.parameters.type, 'object')
+      assert.equal(tool.parameters.additionalProperties, false)
+    }
+    const create = tools.find(tool => tool.name === 'calendar_create')
+    const created = await create.execute({ ...event(), date: '2026-12-16', start: '09:00', end: '10:00' })
+    assert.equal(created.ok, true)
+    assert.equal(created.event.source, 'agent')
+
+    const badCreate = await create.execute({ title: '', date: 'bad', start: '10:00', end: '09:00' })
+    assert.equal(badCreate.ok, false)
+    assert.equal(badCreate.code, 'VALIDATION')
+
+    const list = tools.find(tool => tool.name === 'calendar_list')
+    const listed = await list.execute({ from: '2026-12-16', to: '2026-12-16' })
+    assert.equal(listed.count, 1)
+
+    const update = tools.find(tool => tool.name === 'calendar_update')
+    const updated = await update.execute({ id: created.event.id, start: '09:30' })
+    assert.equal(updated.ok, true)
+    assert.equal(updated.event.start, '09:30')
+    const emptyUpdate = await update.execute({ id: created.event.id })
+    assert.equal(emptyUpdate.ok, false)
+
+    const remove = tools.find(tool => tool.name === 'calendar_delete')
+    const removed = await remove.execute({ id: created.event.id })
+    assert.equal(removed.ok, true)
+    assert.equal((await store.list()).length, 0)
+
+    const applyPlan = tools.find(tool => tool.name === 'calendar_apply_plan')
+    const applied = await applyPlan.execute({ events: [event(), event()] })
+    assert.equal(applied.ok, true)
+    assert.equal(applied.count, 1)
+    assert.equal(applied.skipped, 1)
+    assert.equal(applied.added[0].source, 'ai')
+  })
+})
+
+test('defaultCalendarFile respects explicit override and DSH_HOME', () => {
+  const fromHome = defaultCalendarFile({ DSH_HOME: 'C:/data/dsh' }, 'C:/Users/me')
+  assert.match(fromHome, /data[\\/]dsh[\\/]personal-calendar[\\/]events\.json$/)
+  const resolved = defaultCalendarFile({ DSH_PERSONAL_CALENDAR_FILE: 'C:/tmp/cal.json', DSH_HOME: 'C:/data/dsh' }, 'C:/Users/me')
+  assert.match(resolved, /cal\.json$/)
+  const fallback = defaultCalendarFile({}, 'C:/Users/me')
+  assert.match(fallback, /personal-calendar[\\/]events\.json$/)
+})

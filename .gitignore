@@ -1,0 +1,13 @@
+node_modules/
+.review/
+.debug.log
+*.log
+*.tmp
+.env
+.env.*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+events.json
+personal-calendar/

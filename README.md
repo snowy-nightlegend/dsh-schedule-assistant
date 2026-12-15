@@ -1,4 +1,4 @@
-# 个人日程（dsh-personal-calendar）
+# 个人日程（dsh-schedule-assistant）
 
 一个自包含的 DeepSeek Harness 个人日程插件：在 DSH 侧栏中用小时级周 / 日视图安排日程，手动新增、修改、删除，或者让 AI 把一段自然语言拆成可逐项确认的日程建议。插件不依赖任何其他已安装插件，只使用 DSH 的公开运行时服务（`webServer`、`tools`、`locale`、`slots`、模型服务）与浏览器自带的 `fetch`。
 
@@ -24,13 +24,15 @@
 1. 克隆本仓库（或下载 ZIP 并解压）到本机任意目录，例如：
 
    ```powershell
-   git clone https://github.com/snowy-nightlegend/dsh-personal-calendar.git
+   git clone https://github.com/snowy-nightlegend/dsh-schedule-assistant.git
    ```
 
 2. 在 DSH 中打开 **插件 → 添加插件 / Add plugin**，选择刚才的本地目录（目录内应包含 `package.json` 与 `cordis.patch.yml`）。
 3. 安装完成后，在侧栏面板列表中启用或固定「个人日程」入口。
 
 本插件为本地目录安装，不需要发布到 npm，也不需要进入插件市场。
+
+插件的包名与仓库名为 `dsh-schedule-assistant`；界面入口标题仍为「个人日程」。本地接口路径与数据目录继续沿用 `personal-calendar` 标识，以保持已有日程数据兼容。
 
 ## 数据与隐私
 

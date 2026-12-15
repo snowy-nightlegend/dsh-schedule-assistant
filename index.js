@@ -496,5 +496,5 @@ export function apply(ctx) {
     return () => {
       for (const dispose of disposers.splice(0).reverse()) dispose()
     }
-  }, 'personal-calendar: routes')
+  }, 'schedule-assistant: routes')
 }

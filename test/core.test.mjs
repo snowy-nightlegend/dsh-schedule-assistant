@@ -40,7 +40,7 @@ function event(overrides = {}) {
 }
 
 async function withStore(run, options = {}) {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-personal-calendar-'))
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-schedule-assistant-'))
   try {
     let sequence = 0
     const store = new CalendarStore(join(dir, 'events.json'), {

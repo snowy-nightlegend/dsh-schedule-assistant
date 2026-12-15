@@ -1,17 +1,17 @@
 {
-  "name": "dsh-personal-calendar",
+  "name": "dsh-schedule-assistant",
   "version": "1.0.0",
   "private": true,
   "description": "Hourly personal calendar for DeepSeek Harness with manual editing and AI-assisted scheduling.",
   "license": "MIT",
   "author": "snowy-nightlegend",
-  "homepage": "https://github.com/snowy-nightlegend/dsh-personal-calendar#readme",
+  "homepage": "https://github.com/snowy-nightlegend/dsh-schedule-assistant#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/snowy-nightlegend/dsh-personal-calendar.git"
+    "url": "git+https://github.com/snowy-nightlegend/dsh-schedule-assistant.git"
   },
   "bugs": {
-    "url": "https://github.com/snowy-nightlegend/dsh-personal-calendar/issues"
+    "url": "https://github.com/snowy-nightlegend/dsh-schedule-assistant/issues"
   },
   "keywords": [
     "deepseek-harness",

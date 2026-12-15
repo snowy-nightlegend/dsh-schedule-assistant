@@ -1,10 +1,10 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-personal-calendar',
+  id: 'dsh-schedule-assistant',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     const { useState, useEffect, useRef, useMemo, useCallback } = React
-    const NS = 'personal-calendar'
+    const NS = 'schedule-assistant'
     const PANEL_ID = 'personal-calendar'
     const API = 'api/personal-calendar'
     const HOUR_HEIGHT = 70
@@ -1849,7 +1849,7 @@ window.__ModuleLoader__.load({
             disposeZh()
             disposeEn()
           }
-        }, 'personal-calendar: locales')
+        }, 'schedule-assistant: locales')
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',
           id: PANEL_ID,

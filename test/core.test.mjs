@@ -108,6 +108,21 @@ test('normalizeEventInput validates and normalizes events', () => {
   }
 })
 
+test('all-day and workday quick time presets are valid full-day events', () => {
+  const allDay = normalizeEventInput({ title: '全天安排', date: '2026-12-16', start: '00:00', end: '24:00', category: 'work' })
+  assert.equal(allDay.start, '00:00')
+  assert.equal(allDay.end, '24:00')
+  assert.equal(timeToMinutes(allDay.end) - timeToMinutes(allDay.start), 1440)
+  const workHours = normalizeEventInput({ title: '工作时间', date: '2026-12-16', start: '09:00', end: '17:00', category: 'work' })
+  assert.equal(workHours.start, '09:00')
+  assert.equal(workHours.end, '17:00')
+  assert.equal(timeToMinutes(workHours.end) - timeToMinutes(workHours.start), 480)
+  assert.throws(
+    () => normalizeEventInput({ title: '空全天', date: '2026-12-16', start: '00:00', end: '00:00' }),
+    error => error instanceof CalendarError && error.code === 'VALIDATION',
+  )
+})
+
 test('conflict detection uses half-open intervals on the same date', () => {
   const first = event({ id: 'a', start: '09:00', end: '10:00' })
   const second = event({ id: 'b', start: '09:30', end: '11:00', title: '写周报' })

@@ -88,6 +88,11 @@ window.__ModuleLoader__.load({
       "调整并添加日程": "调整并添加日程",
       "保存并添加": "保存并添加",
       "保存后会直接加入日历。": "保存后会直接加入日历。",
+      "快速选择时间": "快速选择时间",
+      "全天": "全天",
+      "工作时间": "工作时间",
+      "设为全天 00:00–24:00": "设为全天 00:00–24:00",
+      "设为工作时间 09:00–17:00": "设为工作时间 09:00–17:00",
       "已取消 AI 请求。": "已取消 AI 请求。",
       "尚未配置可用的 AI 模型。请先在 DSH「设置 → 模型」中配置模型并选择默认模型。": "尚未配置可用的 AI 模型。请先在 DSH「设置 → 模型」中配置模型并选择默认模型。",
       "AI 解析超时，请稍后重试。": "AI 解析超时，请稍后重试。",
@@ -198,6 +203,11 @@ window.__ModuleLoader__.load({
       "调整并添加日程": "Adjust and add event",
       "保存并添加": "Save and add",
       "保存后会直接加入日历。": "Saving adds this event to your calendar immediately.",
+      "快速选择时间": "Quick time presets",
+      "全天": "All day",
+      "工作时间": "Work hours",
+      "设为全天 00:00–24:00": "Set to all day, 00:00–24:00",
+      "设为工作时间 09:00–17:00": "Set to work hours, 09:00–17:00",
       "已取消 AI 请求。": "AI request cancelled.",
       "尚未配置可用的 AI 模型。请先在 DSH「设置 → 模型」中配置模型并选择默认模型。": "No AI model is available. Configure one in Settings → Models and select a default.",
       "AI 解析超时，请稍后重试。": "AI planning timed out. Please try again.",
@@ -458,6 +468,17 @@ window.__ModuleLoader__.load({
 .pc-input, .pc-select { display: block; width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; outline: none; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: 16px; line-height: 1.4; transition: border-color .15s ease, box-shadow .15s ease; }
 .pc-input:disabled, .pc-select:disabled, .pc-textarea:disabled { opacity: .6; cursor: not-allowed; }
 .pc-form-row { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 10px; }
+.pc-quick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pc-quick-label { flex: none; color: var(--dsw-alias-label-secondary); font-size: 14px; font-weight: 650; }
+.pc-quick-btns { display: flex; flex: 1; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.pc-quick-btn { appearance: none; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 4px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-primary); font-size: 14.5px; font-weight: 600; line-height: 1.3; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
+.pc-quick-btn svg { flex: none; color: var(--dsw-alias-label-secondary); }
+.pc-quick-btn:hover { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent); }
+.pc-quick-btn[aria-pressed="true"] { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, transparent); }
+.pc-quick-btn[aria-pressed="true"] svg { color: var(--dsw-alias-brand-primary); }
+.pc-quick-btn:disabled { opacity: .55; cursor: not-allowed; }
+.pc-quick-range { color: var(--dsw-alias-label-secondary); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pc-quick-btn[aria-pressed="true"] .pc-quick-range { color: var(--dsw-alias-label-primary); }
 .pc-cat-picker { display: flex; flex-wrap: wrap; gap: 6px; }
 .pc-cat-btn { appearance: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 15px; font-weight: 600; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
 .pc-cat-btn:hover { border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); }
@@ -748,7 +769,7 @@ window.__ModuleLoader__.load({
     function EventModal(props) {
       const {
         form, t, localeTag, saving, error, confirmDelete, focusField,
-        onField, onClose, onSubmit, onRequestDelete, onCancelDelete, onConfirmDelete,
+        onField, onTimePreset, onClose, onSubmit, onRequestDelete, onCancelDelete, onConfirmDelete,
       } = props
       const modalRef = useRef(null)
       const titleRef = useRef(null)
@@ -776,6 +797,8 @@ window.__ModuleLoader__.load({
       const busyLabel = confirmDelete ? t('删除中…') : t('保存中…')
       const modalTitle = fromAI ? t('调整并添加日程') : t(editing ? '编辑日程' : '新建日程')
       const errorId = error ? 'pc-form-error' : undefined
+      const isAllDay = form.start === '00:00' && form.end === '24:00'
+      const isWorkHours = form.start === '09:00' && form.end === '17:00'
 
       const onModalKeyDown = event => {
         if (event.key !== 'Tab') return
@@ -888,6 +911,25 @@ window.__ModuleLoader__.load({
                 'aria-describedby': errorId,
                 onChange: event => onField('end', event.target.value),
               }, buildTimeOptions('end', form.end)))),
+          h('div', { className: 'pc-quick-row' },
+            h('span', { className: 'pc-quick-label' }, t('快速选择时间')),
+            h('div', { className: 'pc-quick-btns', role: 'group', 'aria-label': t('快速选择时间') },
+              h('button', {
+                type: 'button',
+                className: 'pc-quick-btn',
+                disabled: saving,
+                'aria-pressed': isAllDay,
+                title: t('设为全天 00:00–24:00'),
+                onClick: () => onTimePreset('00:00', '24:00'),
+              }, h(Icon, { name: 'clock', size: 14 }), h('span', null, t('全天')), h('span', { className: 'pc-quick-range' }, '00:00–24:00')),
+              h('button', {
+                type: 'button',
+                className: 'pc-quick-btn',
+                disabled: saving,
+                'aria-pressed': isWorkHours,
+                title: t('设为工作时间 09:00–17:00'),
+                onClick: () => onTimePreset('09:00', '17:00'),
+              }, h(Icon, { name: 'clock', size: 14 }), h('span', null, t('工作时间')), h('span', { className: 'pc-quick-range' }, '09:00–17:00')))),
           h('div', { className: 'pc-field' },
             h('span', { className: 'pc-label' }, t('分类')),
             h('div', { className: 'pc-cat-picker', role: 'radiogroup', 'aria-label': t('分类') },
@@ -1197,6 +1239,11 @@ window.__ModuleLoader__.load({
         if (formError) setFormError('')
         if (focusField) setFocusField(null)
       }
+      const applyTimePreset = (start, end) => {
+        setForm(current => current ? { ...current, start, end } : current)
+        if (formError) setFormError('')
+        if (focusField) setFocusField(null)
+      }
 
       const removeProposal = key => {
         setAiPlan(plan => {
@@ -1464,6 +1511,7 @@ window.__ModuleLoader__.load({
           confirmDelete,
           focusField,
           onField: updateField,
+          onTimePreset: applyTimePreset,
           onClose: closeForm,
           onSubmit: submitForm,
           onRequestDelete: () => { if (!saving) { setFormError(''); setFocusField(null); setConfirmDelete(true) } },

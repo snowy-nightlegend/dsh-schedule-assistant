@@ -2,7 +2,7 @@
 
 一个自包含的 DeepSeek Harness 个人日程插件：在 DSH 侧栏中用周 / 月 / 日视图安排日程，手动新增、修改、删除，或者让 AI 把一段自然语言拆成可逐项确认的日程建议。插件不依赖任何其他已安装插件，只使用 DSH 的公开运行时服务（`webServer`、`tools`、`locale`、`slots`、模型服务）与浏览器自带的 `fetch`。
 
-当前版本：**1.0.3**。本仓库仅通过 GitHub 以源码形式发布，暂不提交到插件市场。
+当前版本：**1.1.0**。本版按 [dsh-market 的收录要求](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md) 补齐了上架所需的 `dsh.bundle` 清单、`screenshots.json`、市场图标与安装说明；日程功能与 1.0.3 相同，数据格式不变。
 
 ## 功能
 
@@ -27,7 +27,37 @@
 
   如果当前 profile 启用了按需启用的工具目录，新注册的 `calendar_*` 工具可能需要先在工具搜索中激活一次，才会出现在某个会话的可调用工具里；这是宿主的工具启用策略，不是本插件的工作条件。未启用这些工具时，插件页面里的手动管理与 AI 排程仍然完整可用。
 
+## 截图
+
+| 周视图 | 月视图 |
+| --- | --- |
+| ![周视图](assets/screenshots/week-view.png) | ![月视图](assets/screenshots/month-view.png) |
+
+| 新建日程 | 时间冲突确认 |
+| --- | --- |
+| ![新建日程](assets/screenshots/new-event.png) | ![时间冲突确认](assets/screenshots/conflict-confirm.png) |
+
+![深色主题的周视图](assets/screenshots/week-view-dark.png)
+
 ## 安装与启用
+
+### 从 DSH 插件市场（dsh-market）安装
+
+插件被 awesome-dsh-plugin 收录后，可以在 DSH 里直接安装：
+
+1. 安装 [dsh-market](https://github.com/dsh-market/dsh-market)（npm 包名 `dshmarket`）：在 **插件 → 添加插件** 中输入 `dshmarket` 并安装。
+2. 打开 **插件 → 插件市场**，搜索 `个人日程` 或 `dsh-schedule-assistant`，点安装并启用。
+3. 在侧栏面板列表中启用或固定「个人日程」入口。
+
+### 从 GitHub 安装
+
+```sh
+dsh plugin --profile <profile> add github:snowy-nightlegend/dsh-schedule-assistant
+```
+
+把 `<profile>` 换成本机使用的 profile（DSH 桌面端为 `desktop`，`dsh web` 默认是 `web`），随后重启或重新打开 DSH。也可以在 **插件 → 添加插件** 中粘贴该 GitHub 地址。
+
+### 从本地目录安装
 
 1. 克隆本仓库（或下载 ZIP 并解压）到本机任意目录，例如：
 
@@ -38,21 +68,23 @@
 2. 在 DSH 中打开 **插件 → 添加插件 / Add plugin**，选择刚才的本地目录（目录内应包含 `package.json` 与 `cordis.patch.yml`）。
 3. 安装完成后，在侧栏面板列表中启用或固定「个人日程」入口。
 
-本插件为本地目录安装，不需要发布到 npm，也不需要进入插件市场。
+本插件没有构建步骤，也没有 npm 发布包：仓库里的 `index.js`、`client.js` 与 `src/core.js` 可以直接加载。插件的包名与仓库名为 `dsh-schedule-assistant`；界面入口标题仍为「个人日程」。本地接口路径与数据目录继续沿用 `personal-calendar` 标识，以保持已有日程数据兼容。
 
-插件的包名与仓库名为 `dsh-schedule-assistant`；界面入口标题仍为「个人日程」。本地接口路径与数据目录继续沿用 `personal-calendar` 标识，以保持已有日程数据兼容。
+### 从 1.0.3 升级
 
-### 从 1.0.2 升级
+直接用 1.1.0 替换或更新本地插件目录并在 DSH 中重新启用即可。1.1.0 只调整了上架元数据、截图和文档，继续读取 1.0.3 的同一数据文件与 `version: 1` 格式，已有日程与自定义分类无需导出、导入或手工迁移。
 
-直接用 1.0.3 替换或更新本地插件目录并在 DSH 中重新启用即可。1.0.3 继续读取 1.0.2 的同一数据文件与 `version: 1` 格式，已有日程与自定义分类无需导出、导入或手工迁移；旧日程没有 `allowConflict` 字段时按 `false`（不允许时间冲突）读取，下次写回时会补上这个布尔字段。请注意：1.0.2 不认识「允许时间冲突」，会在写回时丢掉 `allowConflict`，所以设置过该选项后不要退回 1.0.2 继续编辑；1.0.1 还会把自定义分类归回「其他」并丢掉 `categories`。升级本身不会删除任何日程，只有你确认执行「清理旧日程」时才会按上述规则删除。
+**从 1.0.2 或更早版本升级：** 旧日程没有 `allowConflict` 字段时按 `false`（不允许时间冲突）读取，下次写回时会补上这个布尔字段。请注意：1.0.2 不认识「允许时间冲突」，会在写回时丢掉 `allowConflict`，所以设置过该选项后不要退回 1.0.2 继续编辑；1.0.1 还会把自定义分类归回「其他」并丢掉 `categories`。升级本身不会删除任何日程，只有你确认执行「清理旧日程」时才会按上述规则删除。
 
 ## 数据与隐私
 
+- **配置项与密钥**：无。插件没有 `Config` 配置项，也不需要 API Key 或令牌；AI 排程复用 DSH 当前配置的默认对话模型。
 - 日程与自定义分类保存在本机 JSON 文件：`$DSH_HOME/personal-calendar/events.json`；如果未设置 `DSH_HOME`，使用 `~/.dsh/personal-calendar/events.json`。可用环境变量 `DSH_PERSONAL_CALENDAR_FILE` 覆盖为完整文件路径。文档形如 `{ "version": 1, "categories": [{ "id": "cat_…", "name": "阅读", "color": "#8e4ec6", "createdAt": "…" }], "events": [...] }`；旧文件没有 `categories` 字段时按空数组处理。每条日程包含 `allowConflict` 布尔字段：`true` 表示允许时间冲突，旧记录缺少该字段时按 `false`（不允许）读取。
 - 写入采用“临时文件 + 原子重命名”；同一 Host 进程内的并发写入会排队执行。若数据文件损坏，插件会报错并保持原文件不变，不会静默清空。
 - 旧日程批量清理与普通增删改共用同一条写入队列，只做一次原子写入；如果文件损坏，清理同样会报错且不改动原文件。清理没有撤销或回收站。
 - 删除插件不会自动删除这个数据文件；重新安装后可继续使用。需要清空日历时，手动删除该文件即可（请先停用插件或确认没有并发写入）。
 - AI 排程只会在用户点击「AI 解析日程」或调用 `calendar_ai_plan` 时，把当前请求文本、相关日期范围、当前时间与你已有的相关日程发送给**当前配置的默认模型提供方**；不会访问其他插件的数据，也不会自动保存生成结果。没有可用模型时，手动日程功能完全不受影响。
+- **浏览器与网络**：页面只请求同源路由 `/api/personal-calendar/state` 与 `/api/personal-calendar/action`，沿用 WebServer 默认鉴权；除上述模型调用外不访问外部网络服务，不加载第三方脚本或图片，也不读取其他插件的数据。插件注册 7 个 `calendar_*` Agent 工具（`calendar_list`、`calendar_create`、`calendar_update`、`calendar_delete`、`calendar_ai_plan`、`calendar_apply_plan`、`calendar_create_category`）。
 
 ## 行为约定与限制
 
@@ -77,7 +109,7 @@
 ```powershell
 npm test
 # 或分别运行：
-node --test test/core.test.mjs test/client-localization.test.mjs test/client-helpers.test.mjs
+node --test test/core.test.mjs test/client-localization.test.mjs test/client-helpers.test.mjs test/package.test.mjs
 node --check index.js
 node --check client.js
 node --check src/core.js
@@ -91,6 +123,8 @@ node --check src/core.js
 - `test/core.test.mjs`：核心逻辑、自定义分类校验与持久化、`allowConflict` 冲突确认规则、v1.0.0 / v1.0.1 数据兼容、旧日程清理、模型调用（假 LLM）、HTTP 路由与工具接口测试。
 - `test/client-localization.test.mjs`：中英文界面字典一致性，以及所有 `t()` 字面量文案均有翻译。
 - `test/client-helpers.test.mjs`：日期跳转的客户端校验（闰年、非法日期）、客户端与服务端“一个月前”算法一致性、月视图网格与月份翻页边界（含闰年 2 月）、分类选择 / 标签 / 颜色辅助函数、客户端允许冲突过滤函数。
+- `test/package.test.mjs`：打包清单检查（`dsh.bundle` / 导出 / `files` / 发布资源齐全、`screenshots.json` 图片存在且为 PNG）。
+- `screenshots.json`、`assets/screenshots/`、`assets/icon-180.png`：dsh-market 用的截图索引、界面截图与 180×180 位图市场图标（`icon.svg` 继续供插件管理器使用）。
 - `locale/`、`icon.svg`：插件管理器的显示元数据与原创图标。
 
 ## 接口速查（供维护者）
@@ -105,6 +139,14 @@ node --check src/core.js
   - `aiPlan`：`{ "action": "aiPlan", "text": "...", "referenceDate": "YYYY-MM-DD", "today": "YYYY-MM-DD", "nowText": "...", "timezone": "Asia/Shanghai", "offsetMinutes": -480 }`
   - `createCategory`：`{ "action": "createCategory", "category": { "name": "阅读", "color": "#8E4EC6" } }`，返回 `{ ok: true, category: { id, name, color, createdAt } }`。`create` / `update` / `createMany` 的 `category` 可传内置分类 id（`work | study | life | health | other`）或已存在的自定义分类 id。
 - 两个路由都通过 `ctx.webServer.register` 注册，沿用 WebServer 的默认鉴权（仅已认证的同源页面可访问）。
+
+## 版本记录
+
+- **1.1.0** — 按 dsh-market 收录要求准备上架：新增 `screenshots.json` 与 5 张真实界面截图、180×180 市场图标、安装说明与包元数据检查测试；没有功能与数据格式变更。
+- **1.0.3** — 时间冲突确认与「允许时间冲突」。
+- **1.0.2** — 自定义分类（名称、标志色，AI 建议沿用）。
+- **1.0.1** — 月视图、周 / 日卡片备注、日期跳转、清理旧日程。
+- **1.0.0** — 首个版本。
 
 ## 许可
 

@@ -237,6 +237,11 @@ export function normalizeEventInput(input, categories = []) {
     notes = input.notes.trim()
     if (notes.length > MAX_NOTES_LENGTH) fail('VALIDATION', `备注不能超过 ${MAX_NOTES_LENGTH} 个字符。`)
   }
+  let allowConflict = false
+  if (input.allowConflict !== undefined && input.allowConflict !== null) {
+    if (typeof input.allowConflict !== 'boolean') fail('VALIDATION', '“允许时间冲突”必须是布尔值。')
+    allowConflict = input.allowConflict
+  }
   const category = typeof input.category === 'string' && isKnownCategory(input.category, categories)
     ? input.category
     : 'other'
@@ -247,6 +252,7 @@ export function normalizeEventInput(input, categories = []) {
     end: minutesToTime(endMinutes),
     category,
     notes,
+    allowConflict,
   }
 }
 
@@ -271,7 +277,28 @@ export function findConflicts(candidate, events, excludeId) {
       date: event.date,
       start: event.start,
       end: event.end,
+      allowConflict: event.allowConflict === true,
     }))
+}
+
+/**
+ * Overlaps that still need a confirmation prompt. A time overlap is permitted
+ * when either side is marked "allowConflict" (允许时间冲突); only overlaps
+ * where neither the candidate nor the existing event allows conflicts remain.
+ */
+export function findBlockingConflicts(candidate, events, excludeId) {
+  if (candidate && candidate.allowConflict === true) return []
+  return findConflicts(candidate, events, excludeId).filter(item => item.allowConflict !== true)
+}
+
+function timeConflictError(conflicts) {
+  const error = new CalendarError(
+    'TIME_CONFLICT',
+    `所选时间与 ${conflicts.length} 项已有日程时间重叠，请确认是否仍然保存。`,
+    409,
+  )
+  error.conflicts = conflicts
+  return error
 }
 
 function eventSignature(event) {
@@ -429,6 +456,10 @@ export class CalendarStore {
     const source = ['manual', 'ai', 'agent'].includes(options.source) ? options.source : 'manual'
     return await this._mutate(doc => {
       const value = normalizeEventInput(input, doc.categories)
+      if (options.confirmConflict !== true) {
+        const conflicts = findBlockingConflicts(value, doc.events)
+        if (conflicts.length > 0) throw timeConflictError(conflicts)
+      }
       const timestamp = this.now().toISOString()
       const event = {
         id: this.idFactory(),
@@ -442,7 +473,7 @@ export class CalendarStore {
     })
   }
 
-  async update(id, patch) {
+  async update(id, patch, options = {}) {
     if (typeof id !== 'string' || id.trim() === '') fail('VALIDATION', '缺少要修改的日程 ID。')
     if (!isRecord(patch)) fail('VALIDATION', '缺少要修改的内容。')
     return await this._mutate(doc => {
@@ -450,10 +481,15 @@ export class CalendarStore {
       if (index === -1) fail('NOT_FOUND', '没有找到这条日程，它可能已被删除。', 404)
       const current = doc.events[index]
       const candidate = { ...current }
-      for (const field of ['title', 'date', 'start', 'end', 'category', 'notes']) {
+      for (const field of ['title', 'date', 'start', 'end', 'category', 'notes', 'allowConflict']) {
         if (Object.prototype.hasOwnProperty.call(patch, field)) candidate[field] = patch[field]
       }
       const value = normalizeEventInput(candidate, doc.categories)
+      const timeChanged = value.date !== current.date || value.start !== current.start || value.end !== current.end
+      if (timeChanged && options.confirmConflict !== true) {
+        const conflicts = findBlockingConflicts(value, doc.events, id)
+        if (conflicts.length > 0) throw timeConflictError(conflicts)
+      }
       const next = {
         ...current,
         ...value,
@@ -494,9 +530,8 @@ export class CalendarStore {
     return await this._mutate(doc => {
       const values = inputs.map(input => normalizeEventInput(input, doc.categories))
       const seen = new Set(doc.events.map(eventSignature))
-      const added = []
+      const pending = []
       let skipped = 0
-      const timestamp = this.now().toISOString()
       for (const value of values) {
         const signature = eventSignature(value)
         if (seen.has(signature)) {
@@ -504,6 +539,20 @@ export class CalendarStore {
           continue
         }
         seen.add(signature)
+        pending.push(value)
+      }
+      if (pending.length > 0 && options.confirmConflict !== true) {
+        const blocking = new Map()
+        for (const value of pending) {
+          for (const conflict of findBlockingConflicts(value, doc.events)) {
+            blocking.set(conflict.id, conflict)
+          }
+        }
+        if (blocking.size > 0) throw timeConflictError(sortEvents([...blocking.values()]))
+      }
+      const added = []
+      const timestamp = this.now().toISOString()
+      for (const value of pending) {
         const event = {
           id: this.idFactory(),
           ...value,
@@ -634,7 +683,7 @@ const AI_SYSTEM_PROMPT = [
   '4. date 必须是 YYYY-MM-DD；start 和 end 必须是 24 小时制 HH:MM；必须 start < end。跨午夜的事项拆成两条（前一天到 24:00，后一天从 00:00 开始）。end 在整日结束时允许为 24:00。',
   '5. category 只能是 "work" | "study" | "life" | "health" | "other" 之一。',
   '6. title 简短清晰（不超过 40 个汉字）；notes 写用户补充信息，没有就填空字符串。不要编造用户未提供的地点或人物。',
-  '7. 尽量避开“已有日程”。如果用户指定了冲突时间，仍按用户时间输出，并在 warnings 中明确说明与哪项已有日程冲突，可给一个调整建议。',
+  '7. 尽量避开“已有日程”。如果用户指定了冲突时间，仍按用户时间输出，并在 warnings 中明确说明与哪项已有日程冲突，可给一个调整建议。标有“允许时间冲突”的已有日程不算冲突，不必避开，也不必在 warnings 中提示。',
   '8. 如果无法确定足够的日期或时间信息，不要凭空编造；把需要用户补充的问题写进 warnings。',
   '9. 不要创建已经过去的时间段；如果用户明确要求今天但该时段已经过去，仍按用户描述输出，并在 warnings 中提醒。',
   '10. 输出语言与用户描述一致。JSON 必须严格是：',
@@ -671,7 +720,7 @@ export function buildAiPrompt({ text, today, referenceDate, nowText, timezone, o
     : `${AI_SYSTEM_PROMPT}\n${categoryRule}`
   const existing = sortEvents(events.filter(event => event.date >= start && event.date <= last))
   const existingLines = existing.slice(0, 160).map(event =>
-    `- ${event.date} ${event.start}-${event.end} [${categoryNames.get(event.category) || event.category}] ${event.title}${event.notes ? `（${clampText(event.notes.replace(/\s+/g, ' '), 120)}）` : ''}`)
+    `- ${event.date} ${event.start}-${event.end} [${categoryNames.get(event.category) || event.category}] ${event.title}${event.allowConflict === true ? '〔允许时间冲突〕' : ''}${event.notes ? `（${clampText(event.notes.replace(/\s+/g, ' '), 120)}）` : ''}`)
   if (existing.length > 160) existingLines.push(`（还有 ${existing.length - 160} 条已有日程未列出）`)
   const user = [
     `当前时间：${nowText || new Date().toLocaleString('zh-CN', { hour12: false })}${timezone ? `（${timezone}${zoneOffset ? `，${zoneOffset}` : ''}）` : ''}`,

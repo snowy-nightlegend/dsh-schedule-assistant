@@ -15,6 +15,7 @@ import {
   defaultCalendarFile,
   eventsOverlap,
   findConflicts,
+  findBlockingConflicts,
   isValidDateKey,
   normalizeCategoryLoose,
   normalizeCategoryInput,
@@ -110,6 +111,7 @@ test('normalizeEventInput validates and normalizes events', () => {
     end: '24:00',
     category: 'work',
     notes: '准备周报',
+    allowConflict: false,
   })
   assert.equal(normalizeEventInput(event({ category: 'not-a-category' })).category, 'other')
   for (const bad of [
@@ -196,6 +198,29 @@ test('conflict detection uses half-open intervals on the same date', () => {
   assert.deepEqual(findConflicts(first, [first, second], 'a').map(item => item.id), ['b'])
 })
 
+test('allowConflict marks permitted overlaps and only blocking conflicts need confirmation', () => {
+  const candidate = event({ id: 'a', start: '09:00', end: '10:00' })
+  const blocking = event({ id: 'b', start: '09:30', end: '11:00', title: '写周报' })
+  const allowed = event({ id: 'c', start: '09:15', end: '09:45', title: '允许旁听', allowConflict: true })
+
+  assert.equal(normalizeEventInput(event()).allowConflict, false)
+  assert.equal(normalizeEventInput(event({ allowConflict: true })).allowConflict, true)
+  assert.equal(normalizeEventInput(event({ allowConflict: null })).allowConflict, false)
+  assert.throws(
+    () => normalizeEventInput(event({ allowConflict: 'yes' })),
+    error => error instanceof CalendarError && error.code === 'VALIDATION',
+  )
+
+  const all = findConflicts(candidate, [candidate, blocking, allowed])
+  assert.equal(all.length, 2)
+  assert.equal(all.find(item => item.id === 'b').allowConflict, false)
+  assert.equal(all.find(item => item.id === 'c').allowConflict, true)
+  assert.deepEqual(findBlockingConflicts(candidate, [candidate, blocking, allowed]).map(item => item.id), ['b'])
+  assert.deepEqual(findBlockingConflicts({ ...candidate, allowConflict: true }, [candidate, blocking, allowed]), [])
+  assert.deepEqual(findBlockingConflicts(candidate, [candidate, allowed]), [])
+  assert.deepEqual(findBlockingConflicts(candidate, [candidate, blocking], 'a').map(item => item.id), ['b'])
+})
+
 test('store persists CRUD atomically and keeps a corrupt file untouched', async () => {
   await withStore(async (store, dir) => {
     const created = await store.create(event(), { source: 'manual' })
@@ -249,6 +274,103 @@ test('store serializes concurrent writes and createMany skips duplicates', async
     assert.equal(result.events[0].title, 'D')
     assert.equal(result.events[0].source, 'ai')
     assert.equal(result.skipped, 2)
+    assert.equal((await store.list()).length, 4)
+  })
+})
+
+test('store.create rejects blocking overlaps with TIME_CONFLICT unless confirmed', async () => {
+  await withStore(async (store, dir) => {
+    const existing = await store.create(event({ title: '已有安排', start: '09:00', end: '10:00' }))
+    const file = join(dir, 'events.json')
+    const before = await readFile(file, 'utf8')
+    await assert.rejects(
+      store.create(event({ title: '冲突安排', start: '09:30', end: '10:30' })),
+      error => {
+        assert.equal(error.code, 'TIME_CONFLICT')
+        assert.equal(error.status, 409)
+        assert.deepEqual(error.conflicts.map(item => item.id), [existing.id])
+        assert.equal(error.conflicts[0].title, '已有安排')
+        assert.equal(error.conflicts[0].allowConflict, false)
+        return true
+      },
+    )
+    assert.equal(await readFile(file, 'utf8'), before)
+    assert.equal((await store.list()).length, 1)
+    const confirmed = await store.create(
+      event({ title: '冲突安排', start: '09:30', end: '10:30' }),
+      { confirmConflict: true },
+    )
+    assert.equal(confirmed.start, '09:30')
+    assert.equal(confirmed.allowConflict, false)
+    assert.equal((await store.list()).length, 2)
+  })
+})
+
+test('store skips conflict confirmation when either overlapping event allows conflict', async () => {
+  await withStore(async (store, dir) => {
+    await store.create(event({ title: '允许冲突的旧安排', start: '09:00', end: '10:00', allowConflict: true }))
+    const first = await store.create(event({ title: '新安排一', start: '09:30', end: '10:30' }))
+    assert.equal(first.allowConflict, false)
+    const second = await store.create(event({
+      title: '允许冲突的新安排',
+      start: '09:45',
+      end: '10:45',
+      allowConflict: true,
+    }))
+    assert.equal(second.allowConflict, true)
+    assert.equal((await store.list()).length, 3)
+    const raw = JSON.parse(await readFile(join(dir, 'events.json'), 'utf8'))
+    assert.deepEqual(raw.events.map(item => item.allowConflict), [true, false, true])
+  })
+})
+
+test('store.update only asks about conflicts when the time window changes', async () => {
+  await withStore(async (store, dir) => {
+    const a = await store.create(event({ title: 'A', start: '09:00', end: '10:00' }))
+    const b = await store.create(event({ title: 'B', start: '11:00', end: '12:00' }))
+    const file = join(dir, 'events.json')
+    const before = await readFile(file, 'utf8')
+    await assert.rejects(
+      store.update(b.id, { start: '09:30', end: '10:30' }),
+      error => error.code === 'TIME_CONFLICT' && error.conflicts[0].id === a.id,
+    )
+    assert.equal(await readFile(file, 'utf8'), before)
+    assert.equal((await store.list()).find(item => item.id === b.id).start, '11:00')
+    const moved = await store.update(b.id, { start: '09:30', end: '10:30' }, { confirmConflict: true })
+    assert.equal(moved.start, '09:30')
+    const notesOnly = await store.update(b.id, { notes: '只改备注不再询问' })
+    assert.equal(notesOnly.notes, '只改备注不再询问')
+    await assert.rejects(store.update(b.id, { start: '09:45' }), error => error.code === 'TIME_CONFLICT')
+    const allowed = await store.update(b.id, { allowConflict: true })
+    assert.equal(allowed.allowConflict, true)
+    const movedAgain = await store.update(b.id, { start: '09:45' })
+    assert.equal(movedAgain.start, '09:45')
+    assert.equal((await store.update(a.id, { allowConflict: true })).allowConflict, true)
+  })
+})
+
+test('store.createMany reports blocking conflicts before writing and accepts confirmConflict', async () => {
+  await withStore(async (store, dir) => {
+    const existing = await store.create(event({ title: '已有', start: '09:00', end: '10:00' }))
+    const candidates = [
+      event({ title: '已有', start: '09:00', end: '10:00' }),
+      event({ title: '冲突一', start: '09:30', end: '10:00' }),
+      event({ title: '冲突二', start: '09:45', end: '10:30' }),
+      event({ title: '下午', start: '14:00', end: '15:00', allowConflict: true }),
+    ]
+    const file = join(dir, 'events.json')
+    const before = await readFile(file, 'utf8')
+    await assert.rejects(store.createMany(candidates), error => {
+      assert.equal(error.code, 'TIME_CONFLICT')
+      assert.deepEqual(error.conflicts.map(item => item.id), [existing.id])
+      return true
+    })
+    assert.equal(await readFile(file, 'utf8'), before)
+    assert.equal((await store.list()).length, 1)
+    const result = await store.createMany(candidates, { confirmConflict: true })
+    assert.equal(result.skipped, 1)
+    assert.equal(result.events.length, 3)
+    assert.equal(result.events[2].allowConflict, true)
     assert.equal((await store.list()).length, 4)
   })
 })
@@ -317,9 +439,9 @@ test('store persists custom categories and lets events reference them across rel
     assert.equal((await reloaded.snapshot()).events[0].category, 'study')
     await reloaded.update(snapshot.events[0].id, { category: 'cat_test_1' })
     assert.equal((await reloaded.snapshot()).events[0].category, 'cat_test_1')
-    await reloaded.createMany([event({ title: '批量阅读', category: 'cat_test_1' })])
+    await reloaded.createMany([event({ title: '批量阅读', category: 'cat_test_1' })], { confirmConflict: true })
     assert.equal((await reloaded.snapshot()).events.find(item => item.title === '批量阅读').category, 'cat_test_1')
-    const unknown = await reloaded.create(event({ title: '未知分类', category: 'cat_missing' }))
+    const unknown = await reloaded.create(event({ title: '未知分类', date: '2026-12-17', category: 'cat_missing' }))
     assert.equal(unknown.category, 'other')
 
     await assert.rejects(store.createCategory({ name: '阅读', color: '#123456' }), error => error.code === 'VALIDATION')
@@ -334,6 +456,7 @@ test('v1.0.2 handles old files without categories and refuses corrupt category d
     const snapshot = await store.snapshot()
     assert.deepEqual(snapshot.categories, [])
     assert.equal(snapshot.events.length, 1)
+    assert.equal(snapshot.events[0].allowConflict, false)
     const created = await store.createCategory({ name: '阅读', color: '#8e4ec6' })
     assert.equal(created.name, '阅读')
     assert.equal(JSON.parse(await readFile(file, 'utf8')).events.length, 1)
@@ -433,16 +556,17 @@ test('v1.0.1 reads a v1.0.0 events.json directly and cleanup leaves unaffected r
       'utf8',
     )
 
-    assert.deepEqual(await store.list(), legacyEvents)
+    const normalizedLegacy = legacyEvents.map(item => ({ ...item, allowConflict: false }))
+    assert.deepEqual(await store.list(), normalizedLegacy)
     const service = new CalendarService(store, { now: () => NOW })
     const result = await service.cleanupOld('2026-12-20')
     assert.deepEqual(result, { deleted: 2, cutoff: '2026-11-20', today: '2026-12-20' })
 
     const remaining = await store.list()
-    assert.deepEqual(remaining, legacyEvents.slice(2))
+    assert.deepEqual(remaining, normalizedLegacy.slice(2))
     const raw = JSON.parse(await readFile(join(dir, 'events.json'), 'utf8'))
     assert.equal(raw.version, 1)
-    assert.deepEqual(raw.events, legacyEvents.slice(2))
+    assert.deepEqual(raw.events, normalizedLegacy.slice(2))
   })
 })
 
@@ -493,6 +617,7 @@ test('parseAiPlanReply tolerates fences, repairs normalized fields, and reports 
     end: '10:30',
     category: 'work',
     notes: '',
+    allowConflict: false,
   })
   assert.equal(plan.events[1].notes, '整理本周进度')
   assert.equal(plan.warnings[0], '其中一项时间不明确')
@@ -646,6 +771,27 @@ test('CalendarService.aiPlan calls the default model, parses and flags conflicts
     assert.equal(duplicatePlan.events[0].duplicate, true)
     assert.deepEqual(duplicatePlan.events[0].conflicts, [])
     assert.ok(duplicatePlan.warnings.some(item => item.includes('完全相同')))
+  })
+})
+
+test('aiPlan ignores overlaps with allowConflict events and marks them in the prompt', async () => {
+  await withStore(async store => {
+    await store.create(event({ title: '弹性答疑', start: '09:30', end: '10:30', allowConflict: true }), { source: 'manual' })
+    const llm = fakeLlm(jsonReply({
+      summary: '晨会',
+      events: [{ title: '晨会', date: '2026-12-16', start: '09:00', end: '10:00', category: 'work', notes: '' }],
+      warnings: [],
+    }))
+    const service = new CalendarService(store, {
+      getLlm: () => llm,
+      getDefaultModel: () => ({ currentSelection: () => ({ provider: 'fake', model: 'fake-1' }) }),
+      now: () => NOW,
+    })
+    const plan = await service.aiPlan({ text: '明早九点晨会', today: '2026-12-15', referenceDate: '2026-12-16' })
+    assert.equal(plan.events[0].conflicts.length, 0)
+    assert.equal(plan.warnings.some(item => item.includes('时间重叠')), false)
+    assert.match(llm.calls[0].options.system, /允许时间冲突/)
+    assert.match(llm.calls[0].options.messages[0].content[0].text, /〔允许时间冲突〕/)
   })
 })
 
@@ -812,6 +958,135 @@ test('HTTP routes return JSON for state, mutations, method errors and malformed 
     await actionRoute.handler(fakeRequest('POST', '/api/personal-calendar/action', JSON.stringify({ action: 'cleanupOld', today: 'bad' }), { 'content-type': 'application/json' }), res)
     assert.equal(res.status, 400)
     assert.equal(JSON.parse(res.body).code, 'VALIDATION')
+  })
+})
+
+test('HTTP conflict responses include conflicts and accept confirmConflict on retry', async () => {
+  await withStore(async store => {
+    const service = new CalendarService(store, { now: () => NOW })
+    const [, actionRoute] = makeRoutes(service)
+    const post = async body => {
+      const res = fakeResponse()
+      await actionRoute.handler(
+        fakeRequest('POST', '/api/personal-calendar/action', JSON.stringify(body), { 'content-type': 'application/json' }),
+        res,
+      )
+      return { status: res.status, body: JSON.parse(res.body) }
+    }
+
+    const existing = await post({ action: 'create', event: event({ title: '已有', start: '09:00', end: '10:00' }) })
+    assert.equal(existing.status, 200)
+    assert.equal(existing.body.event.allowConflict, false)
+
+    const blocked = await post({ action: 'create', event: event({ title: '冲突', start: '09:30', end: '10:00' }) })
+    assert.equal(blocked.status, 409)
+    assert.equal(blocked.body.ok, false)
+    assert.equal(blocked.body.code, 'TIME_CONFLICT')
+    assert.equal(blocked.body.conflicts.length, 1)
+    assert.equal(blocked.body.conflicts[0].title, '已有')
+    assert.equal(blocked.body.conflicts[0].allowConflict, false)
+    assert.equal((await store.list()).length, 1)
+
+    const retried = await post({
+      action: 'create',
+      event: event({ title: '冲突', start: '09:30', end: '10:00' }),
+      confirmConflict: true,
+    })
+    assert.equal(retried.status, 200)
+    assert.equal(retried.body.event.title, '冲突')
+
+    const allowed = await post({
+      action: 'create',
+      event: event({ title: '允许冲突', start: '09:15', end: '09:45', allowConflict: true }),
+    })
+    assert.equal(allowed.status, 200)
+    assert.equal(allowed.body.event.allowConflict, true)
+
+    const moved = await post({
+      action: 'update',
+      id: retried.body.event.id,
+      patch: { start: '08:30', end: '09:15' },
+    })
+    assert.equal(moved.status, 409)
+    assert.equal(moved.body.code, 'TIME_CONFLICT')
+    assert.equal(moved.body.conflicts.length, 1)
+    assert.equal(moved.body.conflicts[0].id, existing.body.event.id)
+
+    const movedConfirmed = await post({
+      action: 'update',
+      id: retried.body.event.id,
+      patch: { start: '08:30', end: '09:15' },
+      confirmConflict: true,
+    })
+    assert.equal(movedConfirmed.status, 200)
+    assert.equal(movedConfirmed.body.event.start, '08:30')
+
+    const listed = await service.list()
+    assert.equal(listed.events.find(item => item.id === allowed.body.event.id).allowConflict, true)
+  })
+})
+
+test('calendar tools expose allowConflict and return TIME_CONFLICT until confirmed', async () => {
+  await withStore(async store => {
+    const service = new CalendarService(store, { now: () => NOW })
+    const tools = makeTools(service)
+    const create = tools.find(tool => tool.name === 'calendar_create')
+    const update = tools.find(tool => tool.name === 'calendar_update')
+    const applyPlan = tools.find(tool => tool.name === 'calendar_apply_plan')
+    assert.ok(create.parameters.properties.allowConflict)
+    assert.ok(create.parameters.properties.confirmConflict)
+    assert.ok(update.parameters.properties.allowConflict)
+    assert.ok(update.parameters.properties.confirmConflict)
+    assert.ok(applyPlan.parameters.properties.confirmConflict)
+
+    const first = await create.execute(event({ title: '已有', date: '2026-12-16', start: '09:00', end: '10:00' }))
+    assert.equal(first.ok, true)
+
+    const blocked = await create.execute(event({ title: '冲突', date: '2026-12-16', start: '09:30', end: '10:00' }))
+    assert.equal(blocked.ok, false)
+    assert.equal(blocked.code, 'TIME_CONFLICT')
+    assert.equal(blocked.conflicts.length, 1)
+    assert.equal(blocked.conflicts[0].id, first.event.id)
+
+    const confirmed = await create.execute(event({
+      title: '冲突', date: '2026-12-16', start: '09:30', end: '10:00', confirmConflict: true,
+    }))
+    assert.equal(confirmed.ok, true)
+
+    const allowed = await create.execute(event({
+      title: '允许', date: '2026-12-16', start: '09:15', end: '09:45', allowConflict: true,
+    }))
+    assert.equal(allowed.ok, true)
+    assert.equal(allowed.event.allowConflict, true)
+
+    const batchBlocked = await applyPlan.execute({
+      events: [event({ title: '批量冲突', date: '2026-12-16', start: '08:30', end: '09:15' })],
+    })
+    assert.equal(batchBlocked.ok, false)
+    assert.equal(batchBlocked.code, 'TIME_CONFLICT')
+    assert.ok(batchBlocked.conflicts.some(item => item.id === first.event.id))
+    const batchConfirmed = await applyPlan.execute({
+      events: [event({ title: '批量冲突', date: '2026-12-16', start: '08:30', end: '09:15' })],
+      confirmConflict: true,
+    })
+    assert.equal(batchConfirmed.ok, true)
+
+    const afternoon = await create.execute(event({
+      title: '下午', date: '2026-12-16', start: '13:00', end: '14:00',
+    }))
+    assert.equal(afternoon.ok, true)
+    const updateBlocked = await update.execute({ id: first.event.id, start: '13:30', end: '14:30' })
+    assert.equal(updateBlocked.ok, false)
+    assert.equal(updateBlocked.code, 'TIME_CONFLICT')
+    assert.ok(updateBlocked.conflicts.some(item => item.id === afternoon.event.id))
+    const updateConfirmed = await update.execute({
+      id: first.event.id, start: '13:30', end: '14:30', confirmConflict: true,
+    })
+    assert.equal(updateConfirmed.ok, true)
+    assert.equal(updateConfirmed.event.start, '13:30')
+    const allowUpdate = await update.execute({ id: first.event.id, allowConflict: true })
+    assert.equal(allowUpdate.ok, true)
+    assert.equal(allowUpdate.event.allowConflict, true)
   })
 })
 

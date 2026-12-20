@@ -60,6 +60,18 @@ vm.runInContext(
 )
 const { CATEGORY_SWATCHES, categoryName, categoryTone, categoryChoices, nextCategoryColor } = categorySandbox.categoryApi
 
+const conflictSandbox = {}
+vm.createContext(conflictSandbox)
+vm.runInContext(
+  [
+    readFunction('timeToMin'),
+    readFunction('blockingConflictsFor'),
+    'this.conflictApi = { blockingConflictsFor }',
+  ].join('\n'),
+  conflictSandbox,
+)
+const { blockingConflictsFor } = conflictSandbox.conflictApi
+
 test('client date-jump validation accepts real dates, normalizes zero padding and rejects impossible dates', () => {
   assert.equal(dateKeyFromJumpFields('2026', '12', '1'), '2026-12-01')
   assert.equal(dateKeyFromJumpFields('2024', '02', '29'), '2024-02-29')
@@ -140,4 +152,24 @@ test('category helpers replace legacy other with custom choices, labels and colo
   assert.equal(nextCategoryColor([]), CATEGORY_SWATCHES[0])
   assert.equal(nextCategoryColor([{ color: CATEGORY_SWATCHES[0] }, { color: CATEGORY_SWATCHES[1] }]), CATEGORY_SWATCHES[2])
   assert.equal(nextCategoryColor(CATEGORY_SWATCHES.map(color => ({ color }))), CATEGORY_SWATCHES[0])
+})
+
+test('client blocking-conflict helper mirrors allowConflict and half-open interval rules', () => {
+  const events = [
+    { id: 'a', title: 'A', date: '2026-12-16', start: '09:00', end: '10:00', allowConflict: false },
+    { id: 'b', title: 'B', date: '2026-12-16', start: '09:30', end: '10:30', allowConflict: false },
+    { id: 'c', title: 'C', date: '2026-12-16', start: '09:15', end: '09:45', allowConflict: true },
+    { id: 'd', title: 'D', date: '2026-12-17', start: '09:30', end: '10:30', allowConflict: false },
+  ]
+  const candidate = { id: 'cand', title: '候选', date: '2026-12-16', start: '09:00', end: '10:00' }
+  assert.deepEqual(blockingConflictsFor(candidate, events).map(item => item.id), ['a', 'b'])
+  assert.deepEqual({ ...blockingConflictsFor(candidate, events)[0] }, {
+    id: 'a', title: 'A', date: '2026-12-16', start: '09:00', end: '10:00',
+  })
+  assert.equal(blockingConflictsFor({ ...candidate, allowConflict: true }, events).length, 0)
+  assert.deepEqual(blockingConflictsFor(candidate, events, 'a').map(item => item.id), ['b'])
+  assert.equal(blockingConflictsFor(candidate, [{ ...candidate, allowConflict: false }]).length, 0)
+  assert.deepEqual(blockingConflictsFor({ ...candidate, start: '10:00', end: '11:00' }, events).map(item => item.id), ['b'])
+  assert.equal(blockingConflictsFor(candidate, events).some(item => item.id === 'c' || item.id === 'd'), false)
+  assert.equal(blockingConflictsFor({ ...candidate, start: 'bad' }, events).length, 0)
 })

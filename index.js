@@ -8,7 +8,7 @@ import {
   buildAiPrompt,
   defaultCalendarFile,
   eventsOverlap,
-  findConflicts,
+  findBlockingConflicts,
   isValidDateKey,
   localDateKey,
   oneMonthBeforeKey,
@@ -102,13 +102,13 @@ export class CalendarService {
     return { category }
   }
 
-  async create(input, source = 'manual') {
-    const event = await this.store.create(input, { source })
+  async create(input, source = 'manual', options = {}) {
+    const event = await this.store.create(input, { source, confirmConflict: options.confirmConflict === true })
     return { event }
   }
 
-  async update(id, patch) {
-    const event = await this.store.update(id, patch)
+  async update(id, patch, options = {}) {
+    const event = await this.store.update(id, patch, { confirmConflict: options.confirmConflict === true })
     return { event }
   }
 
@@ -133,8 +133,8 @@ export class CalendarService {
     return { deleted: result.deleted, cutoff, today: todayKey }
   }
 
-  async createMany(events, source = 'ai') {
-    const result = await this.store.createMany(events, { source })
+  async createMany(events, source = 'ai', options = {}) {
+    const result = await this.store.createMany(events, { source, confirmConflict: options.confirmConflict === true })
     return { added: result.events, skipped: result.skipped, count: result.events.length }
   }
 
@@ -229,7 +229,7 @@ export class CalendarService {
           warnings.push(`“${event.title}”（${event.date} ${event.start}–${event.end}）与已有日程完全相同，添加时会自动跳过。`)
           return { ...event, conflicts: [], duplicate: true }
         }
-        const conflicts = findConflicts(event, existing)
+        const conflicts = findBlockingConflicts(event, existing)
         if (conflicts.length > 0) {
           const names = conflicts.map(item => `“${item.title}”（${item.start}–${item.end}）`).join('、')
           warnings.push(`“${event.title}”（${event.date} ${event.start}–${event.end}）与已有日程${names}时间重叠；已保留你描述的时间，可调整后再添加。`)
@@ -273,11 +273,11 @@ export class CalendarService {
     if (!isRecord(body)) throw new CalendarError('VALIDATION', '请求体必须是 JSON 对象。')
     const action = body.action
     if (action === 'list' || action === 'state') return await this.list({ from: body.from, to: body.to })
-    if (action === 'create') return await this.create(body.event, 'manual')
-    if (action === 'update') return await this.update(body.id, body.patch ?? body.event)
+    if (action === 'create') return await this.create(body.event, 'manual', { confirmConflict: body.confirmConflict === true })
+    if (action === 'update') return await this.update(body.id, body.patch ?? body.event, { confirmConflict: body.confirmConflict === true })
     if (action === 'delete') return await this.remove(body.id)
     if (action === 'cleanupOld') return await this.cleanupOld(body.today)
-    if (action === 'createMany') return await this.createMany(body.events, 'ai')
+    if (action === 'createMany') return await this.createMany(body.events, 'ai', { confirmConflict: body.confirmConflict === true })
     if (action === 'aiPlan') return await this.aiPlan(body)
     if (action === 'createCategory') {
       return await this.createCategory(body.category ?? { name: body.name, color: body.color })
@@ -320,7 +320,9 @@ async function readJsonBody(req, limit = MAX_BODY_BYTES) {
 
 function errorPayload(error) {
   const safe = asCalendarError(error)
-  return { status: safe.status ?? 500, body: { ok: false, code: safe.code ?? 'ERROR', error: safe.message } }
+  const body = { ok: false, code: safe.code ?? 'ERROR', error: safe.message }
+  if (Array.isArray(safe.conflicts)) body.conflicts = safe.conflicts
+  return { status: safe.status ?? 500, body }
 }
 
 export function makeRoutes(service) {
@@ -386,6 +388,7 @@ function eventProperties() {
     end: { type: 'string', description: '结束时间，24 小时制 HH:MM；整日结束时可用 24:00。' },
     category: { type: 'string', description: CATEGORY_DESCRIPTION },
     notes: { type: 'string', description: '可选的备注，最多 1000 个字符。' },
+    allowConflict: { type: 'boolean', description: '是否允许时间冲突，默认 false。设为 true 后，这条日程与其他日程时间重叠不再需要冲突确认（另一条日程开启了允许时间冲突时同样不提醒）。' },
   }
 }
 
@@ -408,7 +411,9 @@ function makeTool(definition) {
         return await run(isRecord(args) ? args : {})
       } catch (error) {
         const safe = asCalendarError(error)
-        return { ok: false, code: safe.code ?? 'ERROR', error: safe.message }
+        const failure = { ok: false, code: safe.code ?? 'ERROR', error: safe.message }
+        if (Array.isArray(safe.conflicts)) failure.conflicts = safe.conflicts
+        return failure
       }
     },
   }
@@ -416,13 +421,18 @@ function makeTool(definition) {
 
 function patchFromArgs(args) {
   const patch = {}
-  for (const field of ['title', 'date', 'start', 'end', 'category', 'notes']) {
+  for (const field of ['title', 'date', 'start', 'end', 'category', 'notes', 'allowConflict']) {
     if (Object.prototype.hasOwnProperty.call(args, field)) patch[field] = args[field]
   }
   if (Object.keys(patch).length === 0) {
-    throw new CalendarError('VALIDATION', '至少提供一个要修改的字段：title、date、start、end、category 或 notes。')
+    throw new CalendarError('VALIDATION', '至少提供一个要修改的字段：title、date、start、end、category、notes 或 allowConflict。')
   }
   return patch
+}
+
+const CONFIRM_CONFLICT_PROPERTY = {
+  type: 'boolean',
+  description: '仅当已把时间冲突告知用户并得到“仍然保存”的明确确认后才传 true；默认 false。',
 }
 
 export function makeTools(service) {
@@ -438,13 +448,13 @@ export function makeTools(service) {
     }),
     makeTool({
       name: 'calendar_create',
-      description: '在个人日程中创建一条日程并立即保存。设置前先确认日期与起止时间；结束时间必须晚于开始时间。需要修改或删除时使用返回的 event.id。',
-      parameters: schema(eventProperties(), ['title', 'date', 'start', 'end']),
-      run: async args => ({ ok: true, ...(await service.create(args, 'agent')) }),
+      description: '在个人日程中创建一条日程并立即保存。设置前先确认日期与起止时间；结束时间必须晚于开始时间。需要修改或删除时使用返回的 event.id。如果与不允许冲突的已有日程时间重叠，会返回 code 为 TIME_CONFLICT 的失败结果并附带 conflicts 列表；此时应把冲突告诉用户，只有得到明确同意后才带 confirmConflict: true 重试。若用户明确要求这条日程允许时间冲突，可传 allowConflict: true。',
+      parameters: schema({ ...eventProperties(), confirmConflict: CONFIRM_CONFLICT_PROPERTY }, ['title', 'date', 'start', 'end']),
+      run: async args => ({ ok: true, ...(await service.create(args, 'agent', { confirmConflict: args.confirmConflict === true })) }),
     }),
     makeTool({
       name: 'calendar_update',
-      description: '修改一条已有日程。先用 calendar_list 找到 event.id，只传需要改动的字段；返回保存后的完整事件。',
+      description: '修改一条已有日程。先用 calendar_list 找到 event.id，只传需要改动的字段；返回保存后的完整事件。如果修改日期或起止时间后与不允许冲突的已有日程时间重叠，会返回 code 为 TIME_CONFLICT 的失败结果并附带 conflicts 列表；此时应把冲突告诉用户，只有得到明确同意后才带 confirmConflict: true 重试。',
       parameters: schema({
         id: { type: 'string', description: '要修改的日程 id。' },
         title: { type: 'string', description: '新的标题。' },
@@ -453,8 +463,10 @@ export function makeTools(service) {
         end: { type: 'string', description: '新的结束时间 HH:MM，可用 24:00。' },
         category: { type: 'string', description: `新的${CATEGORY_DESCRIPTION}` },
         notes: { type: 'string', description: '新的备注；传空字符串可清空。' },
+        allowConflict: { type: 'boolean', description: '是否允许时间冲突；true 表示允许与已有日程时间重叠，false 表示不允许。' },
+        confirmConflict: CONFIRM_CONFLICT_PROPERTY,
       }, ['id']),
-      run: async args => ({ ok: true, ...(await service.update(args.id, patchFromArgs(args))) }),
+      run: async args => ({ ok: true, ...(await service.update(args.id, patchFromArgs(args), { confirmConflict: args.confirmConflict === true })) }),
     }),
     makeTool({
       name: 'calendar_delete',
@@ -485,7 +497,7 @@ export function makeTools(service) {
     }),
     makeTool({
       name: 'calendar_apply_plan',
-      description: `把 calendar_ai_plan 生成（或用户确认后）的日程建议一次性保存到个人日历，来源标记为 ai。每条需要 title、date、start、end，可选 category 与 notes；一次最多 ${MAX_PLAN_EVENTS} 条。完全相同的日程（同日、同起止时间、同标题）会自动跳过。不要用它绕过用户对日程内容的确认。`,
+      description: `把 calendar_ai_plan 生成（或用户确认后）的日程建议一次性保存到个人日历，来源标记为 ai。每条需要 title、date、start、end，可选 category、notes 与 allowConflict；一次最多 ${MAX_PLAN_EVENTS} 条。完全相同的日程（同日、同起止时间、同标题）会自动跳过。如果与不允许冲突的已有日程时间重叠，会返回 TIME_CONFLICT 与 conflicts 列表；应把冲突告诉用户，得到明确同意后才带 confirmConflict: true 重试。不要用它绕过用户对日程内容的确认。`,
       parameters: schema({
         events: {
           type: 'array',
@@ -497,12 +509,13 @@ export function makeTools(service) {
             additionalProperties: true,
           },
         },
+        confirmConflict: CONFIRM_CONFLICT_PROPERTY,
       }, ['events']),
       run: async args => {
         if (Array.isArray(args.events) && args.events.length > MAX_PLAN_EVENTS) {
           throw new CalendarError('VALIDATION', `一次最多添加 ${MAX_PLAN_EVENTS} 条日程。`)
         }
-        return { ok: true, ...(await service.createMany(args.events, 'ai')) }
+        return { ok: true, ...(await service.createMany(args.events, 'ai', { confirmConflict: args.confirmConflict === true })) }
       },
     }),
     makeTool({

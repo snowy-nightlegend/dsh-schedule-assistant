@@ -183,6 +183,14 @@ window.__ModuleLoader__.load({
       "已有同名分类，请换一个名称。": "已有同名分类，请换一个名称。",
       "该名称已被内置分类使用，请换一个名称。": "该名称已被内置分类使用，请换一个名称。",
       "已添加分类“{name}”": "已添加分类“{name}”",
+      "允许时间冲突": "允许时间冲突",
+      "开启后，时间重叠时不再弹出冲突提醒。": "开启后，时间重叠时不再弹出冲突提醒。",
+      "时间冲突确认": "时间冲突确认",
+      "所选日程与以下已有日程时间重叠，是否仍然保存？": "所选日程与以下已有日程时间重叠，是否仍然保存？",
+      "返回修改": "返回修改",
+      "仍然保存": "仍然保存",
+      "提示：为相关日程开启「允许时间冲突」后，不再弹出此提醒。": "提示：为相关日程开启「允许时间冲突」后，不再弹出此提醒。",
+      "所选时间与已有日程时间重叠，请确认后再保存。": "所选时间与已有日程时间重叠，请确认后再保存。",
     }
 
     const DICT_EN = {
@@ -338,6 +346,14 @@ window.__ModuleLoader__.load({
       "已有同名分类，请换一个名称。": "A category with that name already exists.",
       "该名称已被内置分类使用，请换一个名称。": "That name is reserved for a built-in category.",
       "已添加分类“{name}”": "Added category “{name}”",
+      "允许时间冲突": "Allow time conflicts",
+      "开启后，时间重叠时不再弹出冲突提醒。": "When on, overlapping times won’t show a conflict reminder.",
+      "时间冲突确认": "Time conflict",
+      "所选日程与以下已有日程时间重叠，是否仍然保存？": "The selected event overlaps these existing events. Save anyway?",
+      "返回修改": "Go back",
+      "仍然保存": "Save anyway",
+      "提示：为相关日程开启「允许时间冲突」后，不再弹出此提醒。": "Tip: turn on “Allow time conflicts” for the related event to stop this reminder.",
+      "所选时间与已有日程时间重叠，请确认后再保存。": "This time overlaps an existing event. Confirm before saving.",
     }
 
     const CSS = `
@@ -447,6 +463,7 @@ window.__ModuleLoader__.load({
 .pc-now-dot { position: absolute; left: -4px; top: -5px; width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-state-error-primary); box-shadow: 0 0 0 2px var(--dsw-alias-bg-layer-1); }
 .pc-event { appearance: none; position: absolute; z-index: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; overflow: hidden; margin: 0; padding: 5px 7px 4px 9px; border: 1px solid color-mix(in srgb, var(--pc-cat) 28%, var(--dsw-alias-border-l1)); border-left: 3px solid var(--pc-cat); border-radius: 8px; background: color-mix(in srgb, var(--pc-cat) 13%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-label-primary); text-align: left; cursor: pointer; box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent); transition: background .15s ease, box-shadow .15s ease; }
 .pc-event:hover { z-index: 3; background: color-mix(in srgb, var(--pc-cat) 21%, var(--dsw-alias-bg-layer-1)); box-shadow: 0 5px 12px color-mix(in srgb, var(--dsw-alias-label-primary) 13%, transparent); }
+.pc-event--allow-conflict { border-style: dashed; }
 .pc-event-time { overflow: hidden; max-width: 100%; color: var(--dsw-alias-label-secondary); font-size: 13px; font-weight: 650; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
 .pc-event-title { display: -webkit-box; overflow: hidden; max-width: 100%; font-size: 15px; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .pc-event--tiny { justify-content: center; gap: 0; padding: 2px 5px 1px 7px; }
@@ -481,6 +498,7 @@ window.__ModuleLoader__.load({
 .pc-month-events { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .pc-month-event { appearance: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; min-width: 0; margin: 0; padding: 4px 5px 4px 7px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--pc-cat) 26%, var(--dsw-alias-border-l1)); border-left: 3px solid var(--pc-cat); border-radius: 7px; background: color-mix(in srgb, var(--pc-cat) 11%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-label-primary); text-align: left; cursor: pointer; transition: background .13s ease; }
 .pc-month-event:hover { background: color-mix(in srgb, var(--pc-cat) 19%, var(--dsw-alias-bg-layer-1)); }
+.pc-month-event--allow-conflict { border-style: dashed; }
 .pc-month-event-time { max-width: 100%; overflow: hidden; color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 650; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
 .pc-month-event-title { max-width: 100%; overflow: hidden; font-size: 14px; font-weight: 650; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
 .pc-month-more { appearance: none; align-self: flex-start; padding: 2px 5px; border: 0; border-radius: 5px; background: transparent; color: var(--dsw-alias-brand-primary); font-size: 12.5px; font-weight: 650; line-height: 1.35; cursor: pointer; }
@@ -551,6 +569,7 @@ window.__ModuleLoader__.load({
 .pc-proposal-actions .pc-icon-btn { width: 30px; height: 30px; }
 .pc-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border-radius: 999px; background: color-mix(in srgb, var(--pc-cat, var(--dsw-alias-label-secondary)) 12%, transparent); color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .pc-pill .pc-dot { width: 6px; height: 6px; }
+.pc-pill--allow { border: 1px dashed var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); }
 .pc-conflict { display: inline-flex; align-items: flex-start; gap: 4px; color: var(--dsw-alias-state-warn-primary); font-size: 13.5px; font-weight: 600; line-height: 1.4; }
 .pc-conflict svg { flex: none; }
 .pc-duplicate { display: inline-flex; align-items: center; gap: 4px; color: var(--dsw-alias-label-secondary); font-size: 13.5px; font-weight: 600; line-height: 1.4; }
@@ -561,6 +580,13 @@ window.__ModuleLoader__.load({
 .pc-check input:checked + .pc-check-ui { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, transparent); color: var(--dsw-alias-brand-primary); }
 .pc-check input:focus-visible + .pc-check-ui { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
 .pc-check input:disabled + .pc-check-ui { opacity: .5; }
+.pc-allow-toggle { display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border: 1px dashed var(--dsw-alias-border-l2); border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, transparent); cursor: pointer; }
+.pc-allow-toggle input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--dsw-alias-brand-primary); cursor: pointer; }
+.pc-allow-toggle input:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.pc-allow-toggle--disabled { opacity: .6; cursor: not-allowed; }
+.pc-allow-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pc-allow-title { color: var(--dsw-alias-label-primary); font-size: 15px; font-weight: 650; line-height: 1.4; }
+.pc-allow-hint { color: var(--dsw-alias-label-secondary); font-size: 13.5px; line-height: 1.45; }
 .pc-plan-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .pc-plan-footer .pc-btn--primary { flex: 1; min-width: 170px; }
 
@@ -593,6 +619,15 @@ window.__ModuleLoader__.load({
 .pc-cleanup-count p { margin: 4px 0 0; color: var(--dsw-alias-label-secondary); font-size: 14.5px; line-height: 1.65; overflow-wrap: anywhere; }
 .pc-cleanup-hint { margin: 0; border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 26%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 7%, transparent); color: var(--dsw-alias-label-secondary); }
 .pc-cleanup-hint svg { color: var(--dsw-alias-state-error-primary); }
+.pc-conflict-overlay { z-index: 1010; }
+.pc-conflict-modal { width: min(520px, 100%); }
+.pc-conflict-body { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+.pc-conflict-lead { margin: 0; color: var(--dsw-alias-label-primary); font-size: 16px; line-height: 1.55; }
+.pc-conflict-list { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.pc-conflict-item { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 30%, var(--dsw-alias-border-l1)); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 7%, transparent); }
+.pc-conflict-when { color: var(--dsw-alias-state-warn-primary); font-size: 14px; font-weight: 650; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.pc-conflict-name { color: var(--dsw-alias-label-primary); font-size: 15.5px; font-weight: 650; line-height: 1.4; overflow-wrap: anywhere; }
+.pc-conflict-tip { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13.5px; line-height: 1.5; }
 .pc-form { display: flex; flex-direction: column; gap: 13px; }
 .pc-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .pc-label { color: var(--dsw-alias-label-secondary); font-size: 14.5px; font-weight: 650; letter-spacing: .01em; }
@@ -874,6 +909,21 @@ window.__ModuleLoader__.load({
         || String(left.title).localeCompare(String(right.title)))
     }
 
+    function blockingConflictsFor(candidate, events, excludeId) {
+      if (!candidate || candidate.allowConflict === true) return []
+      const start = timeToMin(candidate.start)
+      const end = timeToMin(candidate.end)
+      if (start === null || end === null) return []
+      const skipId = excludeId === undefined ? candidate.id : excludeId
+      return (Array.isArray(events) ? events : [])
+        .filter(event => event && event.id !== skipId && event.date === candidate.date
+          && event.allowConflict !== true
+          && (timeToMin(event.start) ?? 0) < end
+          && start < (timeToMin(event.end) ?? 0))
+        .sort((left, right) => (timeToMin(left.start) ?? 0) - (timeToMin(right.start) ?? 0))
+        .map(event => ({ id: event.id, title: event.title, date: event.date, start: event.start, end: event.end }))
+    }
+
     function layoutDay(events) {
       const sorted = sortDayEvents(events)
       const placed = []
@@ -919,6 +969,7 @@ window.__ModuleLoader__.load({
       AI_NO_EVENTS: 'AI 未能生成有效的日程，请补充日期和起止时间后重试。',
       AI_REQUEST_FAILED: 'AI 解析失败，请稍后重试。',
       NOT_FOUND: '没有找到这条日程，它可能已被删除。',
+      TIME_CONFLICT: '所选时间与已有日程时间重叠，请确认后再保存。',
     }
 
     function errorDisplay(t, error, isZh) {
@@ -977,6 +1028,7 @@ window.__ModuleLoader__.load({
         const error = new Error(data && typeof data.error === 'string' ? data.error : `HTTP ${response.status}`)
         error.code = data && data.code
         error.status = response.status
+        if (data && Array.isArray(data.conflicts)) error.conflicts = data.conflicts
         throw error
       }
       return data
@@ -1339,6 +1391,16 @@ window.__ModuleLoader__.load({
                 title: t('设为工作时间 09:00–17:00'),
                 onClick: () => onTimePreset('09:00', '17:00'),
               }, h(Icon, { name: 'clock', size: 14 }), h('span', null, t('工作时间')), h('span', { className: 'pc-quick-range' }, '09:00–17:00')))),
+          h('label', { className: cx('pc-allow-toggle', saving && 'pc-allow-toggle--disabled') },
+            h('input', {
+              type: 'checkbox',
+              checked: form.allowConflict === true,
+              disabled: saving,
+              onChange: event => onField('allowConflict', event.target.checked),
+            }),
+            h('span', { className: 'pc-allow-copy' },
+              h('span', { className: 'pc-allow-title' }, t('允许时间冲突')),
+              h('span', { className: 'pc-allow-hint' }, t('开启后，时间重叠时不再弹出冲突提醒。')))),
           h('div', { className: 'pc-field' },
             h('span', { className: 'pc-label' }, t('分类')),
             h('div', { className: 'pc-cat-picker' },
@@ -1515,6 +1577,89 @@ window.__ModuleLoader__.load({
             busy ? t('正在清理…') : (count === 0 ? t('无需清理') : t('清理 {count} 项', { count })))))))
     }
 
+    function ConflictModal(props) {
+      const { conflicts, t, localeTag, onCancel, onConfirm } = props
+      const modalRef = useRef(null)
+      const cancelRef = useRef(null)
+
+      useEffect(() => {
+        cancelRef.current?.focus()
+      }, [])
+
+      useEffect(() => {
+        const onKeyDown = event => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            onCancel()
+            return
+          }
+          if (event.key !== 'Tab') return
+          const modal = modalRef.current
+          if (!modal) return
+          const focusable = Array.from(modal.querySelectorAll(
+            'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          )).filter(element => element.offsetParent !== null)
+          if (focusable.length === 0) return
+          const first = focusable[0]
+          const last = focusable[focusable.length - 1]
+          const active = document.activeElement
+          if (event.shiftKey) {
+            if (active === first || !modal.contains(active)) {
+              event.preventDefault()
+              last.focus()
+            }
+          } else if (active === last || !modal.contains(active)) {
+            event.preventDefault()
+            first.focus()
+          }
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [onCancel])
+
+      return h('div', { className: 'pc-modal-overlay pc-conflict-overlay' },
+        h('div', {
+          ref: modalRef,
+          className: 'pc-modal pc-conflict-modal',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-labelledby': 'pc-conflict-title',
+          'aria-describedby': 'pc-conflict-desc',
+        },
+        h('div', { className: 'pc-modal-head' },
+          h('h2', { id: 'pc-conflict-title', className: 'pc-modal-title' }, t('时间冲突确认')),
+          h('button', {
+            type: 'button',
+            className: 'pc-icon-btn',
+            onClick: onCancel,
+            'aria-label': t('关闭弹窗'),
+            title: t('关闭弹窗'),
+          }, h(Icon, { name: 'close', size: 18 }))),
+        h('div', { className: 'pc-conflict-body' },
+          h('p', { id: 'pc-conflict-desc', className: 'pc-conflict-lead' }, t('所选日程与以下已有日程时间重叠，是否仍然保存？')),
+          h('ul', { className: 'pc-conflict-list' },
+            conflicts.map((item, index) => h('li', {
+              key: item.id || `conflict-${index}`,
+              className: 'pc-conflict-item',
+            },
+            h('span', { className: 'pc-conflict-when' }, `${formatShortDate(item.date, localeTag)} ${item.start}–${item.end}`),
+            h('span', { className: 'pc-conflict-name' }, item.title)))),
+          h('p', { className: 'pc-conflict-tip' }, t('提示：为相关日程开启「允许时间冲突」后，不再弹出此提醒。'))),
+        h('div', { className: 'pc-modal-foot' },
+          h('div', { className: 'pc-modal-foot-right' },
+            h('button', {
+              ref: cancelRef,
+              type: 'button',
+              className: 'pc-btn',
+              onClick: onCancel,
+            }, t('返回修改')),
+            h('button', {
+              type: 'button',
+              className: 'pc-btn pc-btn--primary',
+              onClick: onConfirm,
+            }, h(Icon, { name: 'check', size: 14 }), t('仍然保存'))))))
+    }
+
     function CalendarPage(props) {
       const localeService = props.localeService
       const [, setLocaleTick] = useState(0)
@@ -1560,6 +1705,7 @@ window.__ModuleLoader__.load({
       const [cleanupBusy, setCleanupBusy] = useState(false)
       const [cleanupError, setCleanupError] = useState('')
       const [categories, setCategories] = useState([])
+      const [conflictPrompt, setConflictPrompt] = useState(null)
 
       const mountedRef = useRef(true)
       const didLoadRef = useRef(false)
@@ -1574,6 +1720,7 @@ window.__ModuleLoader__.load({
       const aiAbortRef = useRef(null)
       const lastTriggerRef = useRef(null)
       const newButtonRef = useRef(null)
+      const conflictReturnFocusRef = useRef(null)
 
       const showToast = useCallback(text => {
         setToast(text)
@@ -1592,6 +1739,20 @@ window.__ModuleLoader__.load({
             ? trigger
             : newButtonRef.current
           if (target && typeof target.focus === 'function') target.focus()
+        })
+      }
+      const openConflictPrompt = (conflicts, context, focusTarget) => {
+        conflictReturnFocusRef.current = focusTarget !== undefined
+          ? focusTarget
+          : (typeof document !== 'undefined' ? document.activeElement : null)
+        setConflictPrompt({ conflicts, context })
+      }
+      const cancelConflictPrompt = () => {
+        setConflictPrompt(null)
+        if (typeof window === 'undefined') return
+        window.requestAnimationFrame(() => {
+          const target = conflictReturnFocusRef.current
+          if (target && target.isConnected && typeof target.focus === 'function') target.focus()
         })
       }
 
@@ -1739,11 +1900,13 @@ window.__ModuleLoader__.load({
           end: end || '10:00',
           category: 'work',
           notes: '',
+          allowConflict: false,
           fromAIKey: null,
         })
         setFormError('')
         setFocusField(null)
         setConfirmDelete(false)
+        setConflictPrompt(null)
       }
       const openCreateForDate = date => {
         setAnchorDate(date)
@@ -1765,11 +1928,13 @@ window.__ModuleLoader__.load({
           end: event.end,
           category: event.category || 'other',
           notes: event.notes || '',
+          allowConflict: event.allowConflict === true,
           fromAIKey: null,
         })
         setFormError('')
         setFocusField(null)
         setConfirmDelete(false)
+        setConflictPrompt(null)
       }
       const openProposal = proposal => {
         rememberTrigger()
@@ -1782,11 +1947,13 @@ window.__ModuleLoader__.load({
           end: proposal.end,
           category: proposal.category || 'other',
           notes: proposal.notes || '',
+          allowConflict: proposal.allowConflict === true,
           fromAIKey: proposal._key,
         })
         setFormError('')
         setFocusField(null)
         setConfirmDelete(false)
+        setConflictPrompt(null)
       }
       const closeForm = () => {
         if (saving) return
@@ -1906,13 +2073,7 @@ window.__ModuleLoader__.load({
                 const duplicate = remaining.some(event =>
                   event.date === item.date && event.start === item.start
                   && event.end === item.end && event.title === item.title)
-                const itemStart = timeToMin(item.start) ?? 0
-                const itemEnd = timeToMin(item.end) ?? 0
-                const conflicts = duplicate ? [] : remaining
-                  .filter(event => event.date === item.date
-                    && (timeToMin(event.start) ?? 0) < itemEnd
-                    && itemStart < (timeToMin(event.end) ?? 0))
-                  .map(event => ({ id: event.id, title: event.title, date: event.date, start: event.start, end: event.end }))
+                const conflicts = duplicate ? [] : blockingConflictsFor(item, remaining)
                 return { ...item, duplicate, conflicts, _selected: duplicate ? false : item._selected }
               }),
             }
@@ -1955,6 +2116,7 @@ window.__ModuleLoader__.load({
         const onKey = event => {
           if (event.key !== 'Escape') return
           event.preventDefault()
+          if (conflictPrompt) return
           if (saving) return
           if (confirmDelete) {
             setConfirmDelete(false)
@@ -1970,9 +2132,9 @@ window.__ModuleLoader__.load({
         }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
-      }, [form, saving, confirmDelete])
+      }, [form, saving, confirmDelete, conflictPrompt])
 
-      async function submitForm(event) {
+      async function submitForm(event, confirmed = false) {
         if (event && typeof event.preventDefault === 'function') event.preventDefault()
         if (!form || saving || confirmDelete) return
         const title = form.title.trim()
@@ -1993,6 +2155,7 @@ window.__ModuleLoader__.load({
           setFocusField('times')
           return
         }
+        const submitFocus = typeof document !== 'undefined' ? document.activeElement : null
         setSaving(true)
         setFormError('')
         setFocusField(null)
@@ -2003,19 +2166,29 @@ window.__ModuleLoader__.load({
           end: form.end,
           category: form.category,
           notes: form.notes,
+          allowConflict: form.allowConflict === true,
         }
         try {
           if (form.mode === 'edit') {
             const data = await apiRequest('action', {
               method: 'POST',
-              body: JSON.stringify({ action: 'update', id: form.id, patch }),
+              body: JSON.stringify({
+                action: 'update',
+                id: form.id,
+                patch,
+                ...(confirmed ? { confirmConflict: true } : {}),
+              }),
             })
             setEvents(previous => previous.map(item => item.id === data.event.id ? data.event : item))
             showToast(t('已更新日程'))
           } else {
             const data = await apiRequest('action', {
               method: 'POST',
-              body: JSON.stringify({ action: 'create', event: patch }),
+              body: JSON.stringify({
+                action: 'create',
+                event: patch,
+                ...(confirmed ? { confirmConflict: true } : {}),
+              }),
             })
             setEvents(previous => [...previous, data.event])
             if (form.fromAIKey) removeProposal(form.fromAIKey)
@@ -2028,8 +2201,12 @@ window.__ModuleLoader__.load({
           setConfirmDelete(false)
           restoreTriggerFocus()
         } catch (error) {
-          setFormError(t('保存失败：{error}', { error: errorDisplay(t, error, isZh) }))
-          setFocusField('form')
+          if (error && error.code === 'TIME_CONFLICT' && Array.isArray(error.conflicts) && error.conflicts.length > 0) {
+            openConflictPrompt(error.conflicts, 'form', submitFocus)
+          } else {
+            setFormError(t('保存失败：{error}', { error: errorDisplay(t, error, isZh) }))
+            setFocusField('form')
+          }
         } finally {
           setSaving(false)
         }
@@ -2120,13 +2297,14 @@ window.__ModuleLoader__.load({
         if (aiAbortRef.current) aiAbortRef.current.abort()
       }
 
-      async function applySelected() {
+      async function applySelected(confirmed = false) {
         if (!aiPlan || applyingRef.current || aiLoading || cleanupBusyRef.current || cleanupOpen) return
         const chosen = aiPlan.events.filter(item => item._selected)
         if (chosen.length === 0) {
           setAiError(t('请至少选择一项建议。'))
           return
         }
+        const applyFocus = typeof document !== 'undefined' ? document.activeElement : null
         applyingRef.current = true
         setAiApplying(true)
         setAiError('')
@@ -2142,7 +2320,9 @@ window.__ModuleLoader__.load({
                 end: item.end,
                 category: item.category,
                 notes: item.notes || '',
+                allowConflict: item.allowConflict === true,
               })),
+              ...(confirmed ? { confirmConflict: true } : {}),
             }),
           })
           const addedEvents = Array.isArray(data.added) ? data.added : []
@@ -2157,13 +2337,7 @@ window.__ModuleLoader__.load({
               const duplicate = nextEvents.some(event =>
                 event.date === item.date && event.start === item.start
                 && event.end === item.end && event.title === item.title)
-              const itemStart = timeToMin(item.start) ?? 0
-              const itemEnd = timeToMin(item.end) ?? 0
-              const conflicts = duplicate ? [] : nextEvents
-                .filter(event => event.date === item.date
-                  && (timeToMin(event.start) ?? 0) < itemEnd
-                  && itemStart < (timeToMin(event.end) ?? 0))
-                .map(event => ({ id: event.id, title: event.title, date: event.date, start: event.start, end: event.end }))
+              const conflicts = duplicate ? [] : blockingConflictsFor(item, nextEvents)
               return { ...item, conflicts, duplicate, _selected: duplicate ? false : item._selected }
             })
             return {
@@ -2182,11 +2356,23 @@ window.__ModuleLoader__.load({
             + (skipped > 0 ? t('，跳过 {skipped} 项重复日程', { skipped }) : ''),
           )
         } catch (error) {
-          setAiError(errorDisplay(t, error, isZh))
+          if (error && error.code === 'TIME_CONFLICT' && Array.isArray(error.conflicts) && error.conflicts.length > 0) {
+            openConflictPrompt(error.conflicts, 'ai', applyFocus)
+          } else {
+            setAiError(errorDisplay(t, error, isZh))
+          }
         } finally {
           applyingRef.current = false
           setAiApplying(false)
         }
+      }
+
+      function confirmConflictPrompt() {
+        const pending = conflictPrompt
+        if (!pending) return
+        setConflictPrompt(null)
+        if (pending.context === 'ai') void applySelected(true)
+        else void submitForm(null, true)
       }
 
       async function createCategory(input) {
@@ -2222,6 +2408,17 @@ window.__ModuleLoader__.load({
           onRequestDelete: () => { if (!saving) { setFormError(''); setFocusField(null); setConfirmDelete(true) } },
           onCancelDelete: () => { if (!saving) { setConfirmDelete(false); setFocusField('title') } },
           onConfirmDelete: confirmRemoveEvent,
+        })
+      }
+
+      function renderConflictModal() {
+        if (!conflictPrompt) return null
+        return h(ConflictModal, {
+          conflicts: conflictPrompt.conflicts,
+          t,
+          localeTag,
+          onCancel: cancelConflictPrompt,
+          onConfirm: confirmConflictPrompt,
         })
       }
 
@@ -2278,13 +2475,14 @@ window.__ModuleLoader__.load({
               shown.length > 0 ? h('div', { className: 'pc-month-events' },
                 shown.map(event => {
                   const tone = categoryTone(event.category, categories)
+                  const allowConflict = event.allowConflict === true
                   return h('button', {
                     key: event.id,
                     type: 'button',
-                    className: cx('pc-month-event', tone.className),
+                    className: cx('pc-month-event', tone.className, allowConflict && 'pc-month-event--allow-conflict'),
                     style: tone.style,
-                    title: `${event.start}–${event.end} ${event.title}`,
-                    'aria-label': `${event.title}，${formatShortDate(event.date, localeTag)} ${event.start}–${event.end}`,
+                    title: `${event.start}–${event.end} ${event.title}${allowConflict ? ` · ${t('允许时间冲突')}` : ''}`,
+                    'aria-label': `${event.title}，${formatShortDate(event.date, localeTag)} ${event.start}–${event.end}${allowConflict ? `，${t('允许时间冲突')}` : ''}`,
                     onClick: clickEvent => { clickEvent.stopPropagation(); openEditEvent(event) },
                   },
                   h('span', { className: 'pc-month-event-time' }, `${event.start}–${event.end}`),
@@ -2396,6 +2594,7 @@ window.__ModuleLoader__.load({
             const showNotes = hasNotes && height >= 30
             const compact = height < 38 || (hasNotes && height < 66)
             const tone = categoryTone(event.category, categories)
+            const allowConflict = event.allowConflict === true
             return h('button', {
               key: event.id,
               type: 'button',
@@ -2406,10 +2605,11 @@ window.__ModuleLoader__.load({
                 showNotes && 'pc-event--with-notes',
                 showNotes && height < 100 && 'pc-event--short-title',
                 showNotes && height >= 120 && 'pc-event--long-notes',
+                allowConflict && 'pc-event--allow-conflict',
               ),
               style: { ...tone.style, top: `${top}px`, left, width, height: `${height}px` },
-              title: `${event.start}–${event.end} ${event.title}${hasNotes ? ` · ${eventNotes}` : ''}`,
-              'aria-label': `${event.title}，${formatShortDate(event.date, localeTag)} ${event.start}–${event.end}${hasNotes ? `，${eventNotes}` : ''}`,
+              title: `${event.start}–${event.end} ${event.title}${hasNotes ? ` · ${eventNotes}` : ''}${allowConflict ? ` · ${t('允许时间冲突')}` : ''}`,
+              'aria-label': `${event.title}，${formatShortDate(event.date, localeTag)} ${event.start}–${event.end}${hasNotes ? `，${eventNotes}` : ''}${allowConflict ? `，${t('允许时间冲突')}` : ''}`,
               onClick: () => openEditEvent(event),
             },
             h('span', { className: 'pc-event-time' }, `${event.start}–${event.end}`),
@@ -2639,7 +2839,10 @@ window.__ModuleLoader__.load({
                     h('span', { className: 'pc-agenda-meta' },
                       h('span', null, `${event.start} – ${event.end}`),
                       h('span', { className: 'pc-pill' },
-                        h('span', { className: 'pc-dot' }), categoryName(event.category, categories, t))),
+                        h('span', { className: 'pc-dot' }), categoryName(event.category, categories, t)),
+                      event.allowConflict === true
+                        ? h('span', { className: 'pc-pill pc-pill--allow' }, t('允许时间冲突'))
+                        : null),
                     event.notes ? h('span', { className: 'pc-agenda-notes' }, event.notes) : null),
                   h(Icon, { name: 'right', size: 15, className: 'pc-agenda-chevron' }))
                 })
@@ -2751,6 +2954,7 @@ window.__ModuleLoader__.load({
             renderAiPanel(),
             renderAgenda())),
         renderModal(),
+        renderConflictModal(),
         cleanupOpen ? h(CleanupModal, {
           cutoff: cleanupCutoff,
           today: todayKey,

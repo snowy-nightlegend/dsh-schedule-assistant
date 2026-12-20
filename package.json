@@ -1,6 +1,6 @@
 {
   "name": "dsh-schedule-assistant",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Hourly personal calendar for DeepSeek Harness with manual editing and AI-assisted scheduling.",
   "license": "MIT",

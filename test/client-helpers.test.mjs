@@ -19,13 +19,22 @@ vm.createContext(sandbox)
 vm.runInContext(
   [
     readFunction('pad2'),
+    readFunction('dateKeyOf'),
+    readFunction('parseDateKey'),
+    readFunction('addDays'),
+    readFunction('weekdayMondayFirst'),
+    readFunction('startOfWeek'),
+    readFunction('startOfMonthKey'),
+    readFunction('endOfMonthKey'),
+    readFunction('monthGridKeys'),
+    readFunction('addMonthsToKey'),
     readFunction('dateKeyFromJumpFields'),
     readFunction('oneMonthBefore'),
-    'this.api = { dateKeyFromJumpFields, oneMonthBefore }',
+    'this.api = { startOfMonthKey, endOfMonthKey, monthGridKeys, addMonthsToKey, dateKeyFromJumpFields, oneMonthBefore }',
   ].join('\n'),
   sandbox,
 )
-const { dateKeyFromJumpFields, oneMonthBefore } = sandbox.api
+const { startOfMonthKey, endOfMonthKey, monthGridKeys, addMonthsToKey, dateKeyFromJumpFields, oneMonthBefore } = sandbox.api
 
 test('client date-jump validation accepts real dates, normalizes zero padding and rejects impossible dates', () => {
   assert.equal(dateKeyFromJumpFields('2026', '12', '1'), '2026-12-01')
@@ -47,4 +56,38 @@ test('client oneMonthBefore matches the Host calendar-month calculation across l
   assert.equal(oneMonthBefore('2024-03-31'), '2024-02-29')
   assert.equal(oneMonthBefore('2023-03-31'), '2023-02-28')
   assert.equal(oneMonthBefore('2026-01-15'), '2025-12-15')
+})
+
+test('month view helpers build complete Monday-first calendar grids and clamp month navigation', () => {
+  assert.equal(startOfMonthKey('2026-12-23'), '2026-12-01')
+  assert.equal(endOfMonthKey('2024-02-01'), '2024-02-29')
+  assert.equal(endOfMonthKey('2026-12-20'), '2026-12-31')
+
+  const december = monthGridKeys('2026-12-20')
+  assert.equal(december.length, 35)
+  assert.equal(december[0], '2026-11-30')
+  assert.equal(december[december.length - 1], '2027-01-03')
+  assert.equal(december.includes('2026-12-31'), true)
+  assert.equal(december.length % 7, 0)
+
+  const august = monthGridKeys('2026-08-15')
+  assert.equal(august.length, 42)
+  assert.equal(august[0], '2026-07-27')
+  assert.equal(august[august.length - 1], '2026-09-06')
+  for (let index = 0; index < august.length; index += 1) {
+    const date = new Date(`${august[index]}T12:00:00`)
+    assert.equal((date.getDay() + 6) % 7, index % 7)
+    if (index > 0) assert.equal(addDaysKey(august[index - 1], 1), august[index])
+  }
+
+  assert.equal(addMonthsToKey('2026-01-31', 1), '2026-02-28')
+  assert.equal(addMonthsToKey('2024-01-31', 1), '2024-02-29')
+  assert.equal(addMonthsToKey('2026-03-31', -1), '2026-02-28')
+  assert.equal(addMonthsToKey('2026-12-31', 1), '2027-01-31')
+  assert.equal(addMonthsToKey('1970-01-15', -1), '1970-01-15')
+
+  const farFuture = monthGridKeys('9999-12-15')
+  assert.equal(farFuture.length, 35)
+  assert.equal(farFuture[0], '9999-11-29')
+  assert.equal(farFuture[farFuture.length - 1], '10000-01-02')
 })

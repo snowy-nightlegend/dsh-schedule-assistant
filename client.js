@@ -35,6 +35,8 @@ window.__ModuleLoader__.load({
       "今天": "今天",
       "上一周": "上一周",
       "下一周": "下一周",
+      "上一月": "上一月",
+      "下一月": "下一月",
       "上一天": "上一天",
       "下一天": "下一天",
       "跳至": "跳至",
@@ -46,6 +48,10 @@ window.__ModuleLoader__.load({
       "请输入有效的年月日。": "请输入有效的年月日。",
       "周": "周",
       "日": "日",
+      "月视图": "月视图",
+      "月视图 · 点击日期查看当天安排": "月视图 · 点击日期查看当天安排",
+      "还有 {count} 项": "还有 {count} 项",
+      "还有 {count} 项，查看 {date} 的全部日程": "还有 {count} 项，查看 {date} 的全部日程",
       "新建日程": "新建日程",
       "清理旧日程": "清理旧日程",
       "清理一个月前的日程": "清理一个月前的日程",
@@ -62,6 +68,7 @@ window.__ModuleLoader__.load({
       "刷新": "刷新",
       "刷新日程": "刷新日程",
       "共 {count} 项日程": "共 {count} 项日程",
+      "本月共 {count} 项日程": "本月共 {count} 项日程",
       "正在加载你的日程…": "正在加载你的日程…",
       "重试": "重试",
       "无法加载日程：{error}": "无法加载日程：{error}",
@@ -169,6 +176,8 @@ window.__ModuleLoader__.load({
       "今天": "Today",
       "上一周": "Previous week",
       "下一周": "Next week",
+      "上一月": "Previous month",
+      "下一月": "Next month",
       "上一天": "Previous day",
       "下一天": "Next day",
       "跳至": "Go to",
@@ -180,6 +189,10 @@ window.__ModuleLoader__.load({
       "请输入有效的年月日。": "Enter a valid calendar date.",
       "周": "Week",
       "日": "Day",
+      "月视图": "Month view",
+      "月视图 · 点击日期查看当天安排": "Month view · click a date to see its agenda",
+      "还有 {count} 项": "{count} more",
+      "还有 {count} 项，查看 {date} 的全部日程": "Show all {count} more events on {date}",
       "新建日程": "New event",
       "清理旧日程": "Clean up old events",
       "清理一个月前的日程": "Clean up events older than one month",
@@ -196,6 +209,7 @@ window.__ModuleLoader__.load({
       "刷新": "Refresh",
       "刷新日程": "Refresh events",
       "共 {count} 项日程": "{count} events in view",
+      "本月共 {count} 项日程": "{count} events this month",
       "正在加载你的日程…": "Loading your calendar…",
       "重试": "Try again",
       "无法加载日程：{error}": "Could not load events: {error}",
@@ -409,6 +423,39 @@ window.__ModuleLoader__.load({
 .pc-event--tiny { justify-content: center; gap: 0; padding: 2px 5px 1px 7px; }
 .pc-event--tiny .pc-event-time { display: none; }
 .pc-event--tiny .pc-event-title { display: block; font-size: 14px; line-height: 18px; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: unset; }
+.pc-event-notes { display: -webkit-box; overflow: hidden; max-width: 100%; color: var(--dsw-alias-label-secondary); font-size: 12.5px; line-height: 1.3; overflow-wrap: anywhere; -webkit-line-clamp: 1; -webkit-box-orient: vertical; }
+.pc-event--short-title .pc-event-title { -webkit-line-clamp: 1; }
+.pc-event--long-notes .pc-event-notes { -webkit-line-clamp: 2; }
+.pc-event--tiny .pc-event-notes { display: none; }
+.pc-event--tiny.pc-event--with-notes { justify-content: center; gap: 0; padding: 1px 5px 1px 7px; }
+.pc-event--tiny.pc-event--with-notes .pc-event-title { font-size: 13px; line-height: 14px; }
+.pc-event--tiny.pc-event--with-notes .pc-event-notes { display: -webkit-box; font-size: 11.5px; line-height: 13px; }
+
+.pc-month-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--dsw-alias-border-l2) transparent; }
+.pc-month { display: flex; flex-direction: column; min-width: 760px; }
+.pc-month-weekdays { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); flex: none; border-bottom: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); }
+.pc-month-weekday { padding: 10px 8px; color: var(--dsw-alias-label-secondary); font-size: 14px; font-weight: 650; text-align: center; }
+.pc-month-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); flex: 1 0 auto; }
+.pc-month-cell { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: 136px; padding: 6px 6px 8px; border: 0; border-left: 1px solid var(--dsw-alias-border-l1); border-bottom: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); text-align: left; cursor: pointer; transition: background .13s ease; }
+.pc-month-cell:nth-child(7n+1) { border-left: 0; }
+.pc-month-cell:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 3%, var(--dsw-alias-bg-layer-1)); }
+.pc-month-cell--outside { background: color-mix(in srgb, var(--dsw-alias-bg-base) 42%, var(--dsw-alias-bg-layer-1)); }
+.pc-month-cell--outside .pc-month-day { color: var(--dsw-alias-label-secondary); }
+.pc-month-cell--outside .pc-month-event { opacity: .62; }
+.pc-month-cell--selected { z-index: 1; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, var(--dsw-alias-bg-layer-1)); box-shadow: inset 0 0 0 2px var(--dsw-alias-brand-primary); }
+.pc-month-cell--today .pc-month-daynum { background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-bg-base); }
+.pc-month-cell-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 30px; }
+.pc-month-day { appearance: none; display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 30px; padding: 1px 3px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 15.5px; font-weight: 700; line-height: 1; cursor: pointer; font-variant-numeric: tabular-nums; }
+.pc-month-day:hover { background: var(--dsw-alias-bg-layer-2); }
+.pc-month-daynum { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: 999px; }
+.pc-month-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 13%, transparent); color: var(--dsw-alias-brand-primary); font-size: 12px; font-weight: 700; line-height: 1; }
+.pc-month-events { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pc-month-event { appearance: none; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; min-width: 0; margin: 0; padding: 4px 5px 4px 7px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--pc-cat) 26%, var(--dsw-alias-border-l1)); border-left: 3px solid var(--pc-cat); border-radius: 7px; background: color-mix(in srgb, var(--pc-cat) 11%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-label-primary); text-align: left; cursor: pointer; transition: background .13s ease; }
+.pc-month-event:hover { background: color-mix(in srgb, var(--pc-cat) 19%, var(--dsw-alias-bg-layer-1)); }
+.pc-month-event-time { max-width: 100%; overflow: hidden; color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 650; line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
+.pc-month-event-title { max-width: 100%; overflow: hidden; font-size: 14px; font-weight: 650; line-height: 1.3; white-space: nowrap; text-overflow: ellipsis; }
+.pc-month-more { appearance: none; align-self: flex-start; padding: 2px 5px; border: 0; border-radius: 5px; background: transparent; color: var(--dsw-alias-brand-primary); font-size: 12.5px; font-weight: 650; line-height: 1.35; cursor: pointer; }
+.pc-month-more:hover { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, transparent); }
 
 .pc-cal-overlay { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 11px; padding: 28px; background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, transparent); color: var(--dsw-alias-label-secondary); font-size: 15.5px; line-height: 1.6; text-align: center; }
 .pc-cal-overlay strong { color: var(--dsw-alias-label-primary); font-size: 16.5px; font-weight: 650; }
@@ -544,9 +591,9 @@ window.__ModuleLoader__.load({
 .pc-modal-foot-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .pc-toast { position: absolute; left: 50%; bottom: 22px; z-index: 1100; max-width: calc(100% - 40px); padding: 10px 17px; border-radius: 999px; background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-base); font-size: 15px; font-weight: 600; line-height: 1.4; text-align: center; box-shadow: 0 10px 30px color-mix(in srgb, var(--dsw-alias-label-primary) 22%, transparent); transform: translateX(-50%); animation: pc-toast-in .2s ease-out; }
 
-.pc-grid-scroll::-webkit-scrollbar, .pc-side::-webkit-scrollbar, .pc-modal::-webkit-scrollbar { width: 8px; height: 8px; }
-.pc-grid-scroll::-webkit-scrollbar-thumb, .pc-side::-webkit-scrollbar-thumb, .pc-modal::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: var(--dsw-alias-border-l2); background-clip: padding-box; }
-.pc-grid-scroll::-webkit-scrollbar-track, .pc-side::-webkit-scrollbar-track, .pc-modal::-webkit-scrollbar-track { background: transparent; }
+.pc-grid-scroll::-webkit-scrollbar, .pc-month-scroll::-webkit-scrollbar, .pc-side::-webkit-scrollbar, .pc-modal::-webkit-scrollbar { width: 8px; height: 8px; }
+.pc-grid-scroll::-webkit-scrollbar-thumb, .pc-month-scroll::-webkit-scrollbar-thumb, .pc-side::-webkit-scrollbar-thumb, .pc-modal::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: var(--dsw-alias-border-l2); background-clip: padding-box; }
+.pc-grid-scroll::-webkit-scrollbar-track, .pc-month-scroll::-webkit-scrollbar-track, .pc-side::-webkit-scrollbar-track, .pc-modal::-webkit-scrollbar-track { background: transparent; }
 @keyframes pc-spin { to { transform: rotate(360deg); } }
 @keyframes pc-slide { from { left: -40%; } to { left: 105%; } }
 @keyframes pc-toast-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
@@ -605,6 +652,38 @@ window.__ModuleLoader__.load({
 
     function startOfWeek(key) {
       return addDays(key, -weekdayMondayFirst(key))
+    }
+
+    function startOfMonthKey(key) {
+      return `${String(key).slice(0, 7)}-01`
+    }
+
+    function endOfMonthKey(key) {
+      const date = parseDateKey(key)
+      return dateKeyOf(new Date(date.getFullYear(), date.getMonth() + 1, 0, 12))
+    }
+
+    function monthGridKeys(key) {
+      const start = startOfWeek(startOfMonthKey(key))
+      const last = endOfMonthKey(key)
+      const end = addDays(last, 6 - weekdayMondayFirst(last))
+      const endTime = parseDateKey(end).getTime()
+      const list = []
+      let cursor = start
+      while (parseDateKey(cursor).getTime() <= endTime) {
+        list.push(cursor)
+        cursor = addDays(cursor, 1)
+      }
+      return list
+    }
+
+    function addMonthsToKey(key, amount) {
+      const date = parseDateKey(key)
+      const target = new Date(date.getFullYear(), date.getMonth() + amount, 1, 12)
+      if (target.getFullYear() < 1970 || target.getFullYear() > 9999) return key
+      const last = new Date(target.getFullYear(), target.getMonth() + 1, 0, 12).getDate()
+      target.setDate(Math.min(date.getDate(), last))
+      return dateKeyOf(target)
     }
 
     function jumpFieldsOf(key) {
@@ -1327,28 +1406,41 @@ window.__ModuleLoader__.load({
           const weekStart = startOfWeek(anchorDate)
           return Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
         }
+        if (view === 'month') return monthGridKeys(anchorDate)
         return [anchorDate]
       }, [anchorDate, view])
-      const rangeStart = days[0]
-      const rangeEnd = days[days.length - 1]
+      const gridStart = days[0]
+      const gridEnd = days[days.length - 1]
+      const rangeStart = view === 'month' ? startOfMonthKey(anchorDate) : gridStart
+      const rangeEnd = view === 'month' ? endOfMonthKey(anchorDate) : gridEnd
+      const calendarEvents = useMemo(
+        () => events.filter(event => event.date >= gridStart && event.date <= gridEnd),
+        [events, gridStart, gridEnd],
+      )
       const visibleEvents = useMemo(
-        () => events.filter(event => event.date >= rangeStart && event.date <= rangeEnd),
-        [events, rangeStart, rangeEnd],
+        () => view === 'month'
+          ? events.filter(event => event.date >= rangeStart && event.date <= rangeEnd)
+          : calendarEvents,
+        [view, events, rangeStart, rangeEnd, calendarEvents],
       )
       const eventsByDate = useMemo(() => {
         const map = new Map()
-        for (const event of visibleEvents) {
+        for (const event of calendarEvents) {
           if (!map.has(event.date)) map.set(event.date, [])
           map.get(event.date).push(event)
         }
         return map
-      }, [visibleEvents])
+      }, [calendarEvents])
       const agendaEvents = useMemo(
         () => sortDayEvents(events.filter(event => event.date === anchorDate)),
         [events, anchorDate],
       )
 
       useEffect(() => {
+        if (view === 'month') {
+          scrolledRef.current = false
+          return
+        }
         if (!loaded || scrolledRef.current) return
         const element = scrollRef.current
         if (!element) return
@@ -1360,11 +1452,13 @@ window.__ModuleLoader__.load({
         const alignedHour = Math.floor((cappedTop + 12) / HOUR_HEIGHT)
         element.scrollTop = Math.max(0, alignedHour * HOUR_HEIGHT - 12)
         scrolledRef.current = true
-      }, [loaded])
+      }, [loaded, view])
 
       const rangeLabel = view === 'week'
         ? formatRangeLabel(rangeStart, rangeEnd, localeTag)
-        : formatDateLong(anchorDate, localeTag)
+        : view === 'month'
+          ? formatMonthYear(anchorDate, localeTag)
+          : formatDateLong(anchorDate, localeTag)
       const monthYearLabel = formatMonthYear(anchorDate, localeTag)
       const offsetMinutes = -now.getTimezoneOffset()
       const offsetLabel = `GMT${offsetMinutes >= 0 ? '+' : '-'}${Math.floor(Math.abs(offsetMinutes) / 60)}${Math.abs(offsetMinutes) % 60 ? `:${pad2(Math.abs(offsetMinutes) % 60)}` : ''}`
@@ -1849,7 +1943,116 @@ window.__ModuleLoader__.load({
         })
       }
 
+      function renderMonthCalendar() {
+        const monthPrefix = anchorDate.slice(0, 7)
+        const weekdays = Array.from({ length: 7 }, (_, index) =>
+          addDays(startOfWeek(startOfMonthKey(anchorDate)), index))
+        const weeks = []
+        for (let index = 0; index < days.length; index += 7) weeks.push(days.slice(index, index + 7))
+        return h('div', { className: 'pc-month-scroll' },
+          h('div', { className: 'pc-month', role: 'grid', 'aria-label': t('月视图') },
+            h('div', { className: 'pc-month-weekdays', role: 'row' },
+              weekdays.map(day => h('div', {
+                key: day,
+                className: 'pc-month-weekday',
+                role: 'columnheader',
+              }, weekdayShort(day, localeTag)))),
+            ...weeks.map((week, weekIndex) => h('div', {
+              key: `month-week-${weekIndex}`,
+              className: 'pc-month-week',
+              role: 'row',
+            },
+            week.map(day => {
+              const dayEvents = sortDayEvents(eventsByDate.get(day) || [])
+              const isToday = day === todayKey
+              const selected = day === anchorDate
+              const outside = day.slice(0, 7) !== monthPrefix
+              const shown = dayEvents.slice(0, 3)
+              const more = dayEvents.length - shown.length
+              return h('div', {
+                key: day,
+                className: cx(
+                  'pc-month-cell',
+                  outside && 'pc-month-cell--outside',
+                  selected && 'pc-month-cell--selected',
+                  isToday && 'pc-month-cell--today',
+                ),
+                role: 'gridcell',
+                'aria-selected': selected,
+                'aria-current': isToday ? 'date' : undefined,
+                onClick: () => goToDate(day),
+              },
+              h('div', { className: 'pc-month-cell-head' },
+                h('button', {
+                  type: 'button',
+                  className: 'pc-month-day',
+                  'aria-label': `${formatDateLong(day, localeTag)}，${t('共 {count} 项', { count: dayEvents.length })}${isToday ? `，${t('今天')}` : ''}`,
+                  'aria-pressed': selected,
+                  onClick: event => { event.stopPropagation(); goToDate(day) },
+                }, h('span', { className: 'pc-month-daynum' }, String(parseDateKey(day).getDate()))),
+                dayEvents.length > 0
+                  ? h('span', { className: 'pc-month-count', 'aria-hidden': true }, String(dayEvents.length))
+                  : null),
+              shown.length > 0 ? h('div', { className: 'pc-month-events' },
+                shown.map(event => h('button', {
+                  key: event.id,
+                  type: 'button',
+                  className: cx('pc-month-event', `pc-cat-${event.category || 'other'}`),
+                  title: `${event.start}–${event.end} ${event.title}`,
+                  'aria-label': `${event.title}，${formatShortDate(event.date, localeTag)} ${event.start}–${event.end}`,
+                  onClick: clickEvent => { clickEvent.stopPropagation(); openEditEvent(event) },
+                },
+                h('span', { className: 'pc-month-event-time' }, `${event.start}–${event.end}`),
+                h('span', { className: 'pc-month-event-title' }, event.title)))) : null,
+              more > 0 ? h('button', {
+                type: 'button',
+                className: 'pc-month-more',
+                'aria-label': t('还有 {count} 项，查看 {date} 的全部日程', {
+                  count: more,
+                  date: formatDateLong(day, localeTag),
+                }),
+                onClick: clickEvent => { clickEvent.stopPropagation(); goToDate(day) },
+              }, t('还有 {count} 项', { count: more })) : null)
+            })))))
+      }
+
       function renderCalendar() {
+        const showInitialOverlay = loading && !loaded
+        const showErrorOverlay = loaded && loadError !== '' && events.length === 0
+        const meta = h('div', { className: 'pc-cal-meta' },
+          h('div', { className: 'pc-legend' },
+            CATEGORIES.map(category => h('span', { key: category, className: cx('pc-legend-item', `pc-cat-${category}`) },
+              h('span', { className: 'pc-dot' }), t(CAT_TEXT[category])))),
+          h('div', { className: 'pc-cal-tools' },
+            h('span', { className: 'pc-cal-hint' }, view === 'month'
+              ? t('月视图 · 点击日期查看当天安排')
+              : t('24 小时时间轴 · 点击空白时段可快速新建')),
+            h('button', {
+              type: 'button',
+              className: 'pc-icon-btn',
+              onClick: () => { void load(false) },
+              disabled: loading,
+              title: t('刷新日程'),
+              'aria-label': t('刷新日程'),
+            }, loading ? h('span', { className: 'pc-spinner pc-spinner--sm' }) : h(Icon, { name: 'refresh', size: 15 }))))
+        const banner = loadError !== '' && events.length > 0
+          ? h('div', { className: 'pc-load-banner', role: 'alert' },
+              h(Icon, { name: 'alert', size: 14 }),
+              h('span', null, t('无法刷新日程：{error}', { error: loadError })),
+              h('button', { type: 'button', className: 'pc-btn pc-btn--sm pc-btn--ghost', onClick: () => { void load(false) } }, t('重试')))
+          : null
+        const overlays = [
+          showInitialOverlay ? h('div', { className: 'pc-cal-overlay', role: 'status' },
+            h('span', { className: 'pc-spinner' }),
+            h('span', null, t('正在加载你的日程…'))) : null,
+          showErrorOverlay ? h('div', { className: 'pc-cal-overlay', role: 'alert' },
+            h('span', { className: 'pc-cal-overlay-icon' }, h(Icon, { name: 'alert', size: 22 })),
+            h('strong', null, t('无法加载日程：{error}', { error: loadError })),
+            h('button', { type: 'button', className: 'pc-btn pc-btn--primary', onClick: () => { void load(false) } }, t('重试'))) : null,
+        ].filter(Boolean)
+        if (view === 'month') {
+          return h('div', { className: 'pc-calendar-card' }, meta, banner, renderMonthCalendar(), ...overlays)
+        }
         const gridStyle = {
           gridTemplateColumns: view === 'week' ? '58px repeat(7, minmax(0, 1fr))' : '64px minmax(0, 1fr)',
         }
@@ -1896,21 +2099,29 @@ window.__ModuleLoader__.load({
             const height = Math.max(18, ((item.end - item.start) / 60) * HOUR_HEIGHT - 2)
             const left = `calc(${(item.column / item.columns) * 100}% + 4px)`
             const width = `calc(${100 / item.columns}% - ${item.columns > 1 ? 6 : 8}px)`
+            const eventNotes = typeof event.notes === 'string' ? event.notes.trim() : ''
+            const hasNotes = eventNotes !== ''
+            const showNotes = hasNotes && height >= 30
+            const compact = height < 38 || (hasNotes && height < 66)
             return h('button', {
               key: event.id,
               type: 'button',
               className: cx(
                 'pc-event',
                 `pc-cat-${event.category || 'other'}`,
-                height < 38 && 'pc-event--tiny',
+                compact && 'pc-event--tiny',
+                showNotes && 'pc-event--with-notes',
+                showNotes && height < 100 && 'pc-event--short-title',
+                showNotes && height >= 120 && 'pc-event--long-notes',
               ),
               style: { top: `${top}px`, left, width, height: `${height}px` },
-              title: `${event.start}–${event.end} ${event.title}`,
-              'aria-label': `${event.title}，${formatShortDate(event.date, localeTag)} ${event.start}–${event.end}`,
+              title: `${event.start}–${event.end} ${event.title}${hasNotes ? ` · ${eventNotes}` : ''}`,
+              'aria-label': `${event.title}，${formatShortDate(event.date, localeTag)} ${event.start}–${event.end}${hasNotes ? `，${eventNotes}` : ''}`,
               onClick: () => openEditEvent(event),
             },
             h('span', { className: 'pc-event-time' }, `${event.start}–${event.end}`),
-            h('span', { className: 'pc-event-title' }, event.title))
+            h('span', { className: 'pc-event-title' }, event.title),
+            hasNotes ? h('span', { className: 'pc-event-notes' }, eventNotes) : null)
           })
           const nowLine = day === todayKey
             ? h('div', {
@@ -1925,41 +2136,15 @@ window.__ModuleLoader__.load({
             className: cx('pc-day-col', day === anchorDate && 'pc-day-col--selected'),
           }, cells, nowLine, eventNodes)
         })
-        const showInitialOverlay = loading && !loaded
-        const showErrorOverlay = loaded && loadError !== '' && events.length === 0
         return h('div', { className: 'pc-calendar-card' },
-          h('div', { className: 'pc-cal-meta' },
-            h('div', { className: 'pc-legend' },
-              CATEGORIES.map(category => h('span', { key: category, className: cx('pc-legend-item', `pc-cat-${category}`) },
-                h('span', { className: 'pc-dot' }), t(CAT_TEXT[category])))),
-            h('div', { className: 'pc-cal-tools' },
-              h('span', { className: 'pc-cal-hint' }, t('24 小时时间轴 · 点击空白时段可快速新建')),
-              h('button', {
-                type: 'button',
-                className: 'pc-icon-btn',
-                onClick: () => { void load(false) },
-                disabled: loading,
-                title: t('刷新日程'),
-                'aria-label': t('刷新日程'),
-              }, loading ? h('span', { className: 'pc-spinner pc-spinner--sm' }) : h(Icon, { name: 'refresh', size: 15 })))),
-          loadError !== '' && events.length > 0
-            ? h('div', { className: 'pc-load-banner', role: 'alert' },
-                h(Icon, { name: 'alert', size: 14 }),
-                h('span', null, t('无法刷新日程：{error}', { error: loadError })),
-                h('button', { type: 'button', className: 'pc-btn pc-btn--sm pc-btn--ghost', onClick: () => { void load(false) } }, t('重试')))
-            : null,
+          meta,
+          banner,
           h('div', { className: 'pc-grid-scroll', ref: scrollRef },
             h('div', { className: cx('pc-grid', view === 'day' && 'pc-grid--day'), style: gridStyle },
               headerCells,
               timeColumn,
               dayColumns)),
-          showInitialOverlay ? h('div', { className: 'pc-cal-overlay', role: 'status' },
-            h('span', { className: 'pc-spinner' }),
-            h('span', null, t('正在加载你的日程…'))) : null,
-          showErrorOverlay ? h('div', { className: 'pc-cal-overlay', role: 'alert' },
-            h('span', { className: 'pc-cal-overlay-icon' }, h(Icon, { name: 'alert', size: 22 })),
-            h('strong', null, t('无法加载日程：{error}', { error: loadError })),
-            h('button', { type: 'button', className: 'pc-btn pc-btn--primary', onClick: () => { void load(false) } }, t('重试'))) : null)
+          ...overlays)
       }
 
       function renderAiPanel() {
@@ -2161,8 +2346,12 @@ window.__ModuleLoader__.load({
       }
 
       const navStep = view === 'week' ? 7 : 1
-      const navPrevLabel = view === 'week' ? t('上一周') : t('上一天')
-      const navNextLabel = view === 'week' ? t('下一周') : t('下一天')
+      const navPrevLabel = view === 'month' ? t('上一月') : view === 'week' ? t('上一周') : t('上一天')
+      const navNextLabel = view === 'month' ? t('下一月') : view === 'week' ? t('下一周') : t('下一天')
+      const navigate = direction => {
+        if (view === 'month') goToDate(addMonthsToKey(anchorDate, direction))
+        else goToDate(addDays(anchorDate, direction * navStep))
+      }
 
       function renderDateJump() {
         const isInvalidField = field => jumpInvalidFields.includes(field)
@@ -2210,7 +2399,9 @@ window.__ModuleLoader__.load({
               h('span', { className: 'pc-range-dot', 'aria-hidden': true }),
               view === 'week' ? h('span', null, monthYearLabel) : null,
               view === 'week' ? h('span', { className: 'pc-range-dot', 'aria-hidden': true }) : null,
-              h('span', null, t('共 {count} 项日程', { count: visibleEvents.length })))),
+              h('span', null, view === 'month'
+                ? t('本月共 {count} 项日程', { count: visibleEvents.length })
+                : t('共 {count} 项日程', { count: visibleEvents.length })))),
           h('div', { className: 'pc-toolbar' },
             h('button', {
               type: 'button',
@@ -2220,20 +2411,21 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button',
               className: 'pc-btn pc-btn--icon',
-              onClick: () => goToDate(addDays(anchorDate, -navStep)),
+              onClick: () => navigate(-1),
               title: navPrevLabel,
               'aria-label': navPrevLabel,
             }, h(Icon, { name: 'left', size: 16 })),
             h('button', {
               type: 'button',
               className: 'pc-btn pc-btn--icon',
-              onClick: () => goToDate(addDays(anchorDate, navStep)),
+              onClick: () => navigate(1),
               title: navNextLabel,
               'aria-label': navNextLabel,
             }, h(Icon, { name: 'right', size: 16 })),
             renderDateJump(),
             h('div', { className: 'pc-seg', role: 'group', 'aria-label': t('个人日程') },
               h('button', { type: 'button', 'aria-pressed': view === 'week', onClick: () => setView('week') }, t('周')),
+              h('button', { type: 'button', 'aria-pressed': view === 'month', onClick: () => setView('month') }, t('月')),
               h('button', { type: 'button', 'aria-pressed': view === 'day', onClick: () => setView('day') }, t('日'))),
             h('button', {
               type: 'button',

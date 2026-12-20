@@ -37,9 +37,28 @@ window.__ModuleLoader__.load({
       "下一周": "下一周",
       "上一天": "上一天",
       "下一天": "下一天",
+      "跳至": "跳至",
+      "年": "年",
+      "月": "月",
+      "跳转": "跳转",
+      "按年月日跳转": "按年月日跳转",
+      "请输入完整的年、月、日。": "请输入完整的年、月、日。",
+      "请输入有效的年月日。": "请输入有效的年月日。",
       "周": "周",
       "日": "日",
       "新建日程": "新建日程",
+      "清理旧日程": "清理旧日程",
+      "清理一个月前的日程": "清理一个月前的日程",
+      "早于 {date}": "早于 {date}",
+      "将删除 {count} 项旧日程": "将删除 {count} 项旧日程",
+      "没有需要清理的旧日程": "没有需要清理的旧日程",
+      "按今天（{today}）往前推一个月计算；早于 {cutoff} 的日程会被永久删除，{cutoff} 当天及之后的日程会保留。": "按今天（{today}）往前推一个月计算；早于 {cutoff} 的日程会被永久删除，{cutoff} 当天及之后的日程会保留。",
+      "此操作无法撤销。": "此操作无法撤销。",
+      "正在清理…": "正在清理…",
+      "清理 {count} 项": "清理 {count} 项",
+      "无需清理": "无需清理",
+      "已清理 {count} 项旧日程": "已清理 {count} 项旧日程",
+      "清理失败：{error}": "清理失败：{error}",
       "刷新": "刷新",
       "刷新日程": "刷新日程",
       "共 {count} 项日程": "共 {count} 项日程",
@@ -152,9 +171,28 @@ window.__ModuleLoader__.load({
       "下一周": "Next week",
       "上一天": "Previous day",
       "下一天": "Next day",
+      "跳至": "Go to",
+      "年": "Year",
+      "月": "Month",
+      "跳转": "Go",
+      "按年月日跳转": "Jump by year, month and day",
+      "请输入完整的年、月、日。": "Enter a complete year, month and day.",
+      "请输入有效的年月日。": "Enter a valid calendar date.",
       "周": "Week",
       "日": "Day",
       "新建日程": "New event",
+      "清理旧日程": "Clean up old events",
+      "清理一个月前的日程": "Clean up events older than one month",
+      "早于 {date}": "Before {date}",
+      "将删除 {count} 项旧日程": "{count} old events will be deleted",
+      "没有需要清理的旧日程": "No old events to clean up",
+      "按今天（{today}）往前推一个月计算；早于 {cutoff} 的日程会被永久删除，{cutoff} 当天及之后的日程会保留。": "Calculated as one calendar month before today ({today}). Events before {cutoff} will be permanently deleted; events on or after {cutoff} are kept.",
+      "此操作无法撤销。": "This can’t be undone.",
+      "正在清理…": "Cleaning up…",
+      "清理 {count} 项": "Clean up {count}",
+      "无需清理": "Nothing to clean up",
+      "已清理 {count} 项旧日程": "Cleaned up {count} old events",
+      "清理失败：{error}": "Could not clean up: {error}",
       "刷新": "Refresh",
       "刷新日程": "Refresh events",
       "共 {count} 项日程": "{count} events in view",
@@ -296,6 +334,17 @@ window.__ModuleLoader__.load({
 .pc-range { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; margin-top: 6px; color: var(--dsw-alias-label-secondary); font-size: 15.5px; }
 .pc-range-dot { width: 3px; height: 3px; border-radius: 50%; background: currentColor; opacity: .6; }
 .pc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pc-jump-wrap { display: flex; flex-direction: column; gap: 3px; }
+.pc-jump { display: flex; align-items: center; gap: 4px; min-height: 38px; padding: 3px 4px 3px 10px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); }
+.pc-jump-caption { color: var(--dsw-alias-label-secondary); font-size: 13.5px; font-weight: 650; white-space: nowrap; }
+.pc-jump-field { display: inline-flex; align-items: center; gap: 3px; color: var(--dsw-alias-label-secondary); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.pc-jump-input { width: 48px; height: 30px; padding: 0 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 7px; outline: none; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: 14.5px; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; transition: border-color .15s ease, box-shadow .15s ease; }
+.pc-jump-input--year { width: 64px; }
+.pc-jump-input:focus { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-brand-primary) 15%, transparent); }
+.pc-jump-input[aria-invalid="true"] { border-color: var(--dsw-alias-state-error-primary); }
+.pc-jump-go { min-height: 30px; padding: 0 10px; border-radius: 8px; }
+.pc-jump-error { margin: 0; padding: 0 2px; color: var(--dsw-alias-state-error-primary); font-size: 13px; line-height: 1.4; }
+.pc-btn-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, transparent); font-size: 12.5px; font-weight: 700; line-height: 1; }
 .pc-btn { appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 0 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-size: 15.5px; font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer; transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease, opacity .16s ease; }
 .pc-btn:hover { background: var(--dsw-alias-bg-layer-2); border-color: var(--dsw-alias-border-l2); }
 .pc-btn:active { transform: translateY(1px); }
@@ -462,6 +511,12 @@ window.__ModuleLoader__.load({
 .pc-modal-date { margin-top: 4px; color: var(--dsw-alias-label-secondary); font-size: 15px; }
 .pc-modal-hint { display: flex; align-items: flex-start; gap: 7px; margin: -4px 0 14px; padding: 9px 11px; border: 1px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, var(--dsw-alias-border-l1)); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, transparent); color: var(--dsw-alias-label-secondary); font-size: 14.5px; line-height: 1.5; }
 .pc-modal-hint svg { flex: none; margin-top: 2px; color: var(--dsw-alias-brand-primary); }
+.pc-cleanup-body { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+.pc-cleanup-count { padding: 14px 16px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-base); }
+.pc-cleanup-count strong { display: block; font-size: 18px; font-weight: 700; line-height: 1.4; }
+.pc-cleanup-count p { margin: 4px 0 0; color: var(--dsw-alias-label-secondary); font-size: 14.5px; line-height: 1.65; overflow-wrap: anywhere; }
+.pc-cleanup-hint { margin: 0; border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 26%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 7%, transparent); color: var(--dsw-alias-label-secondary); }
+.pc-cleanup-hint svg { color: var(--dsw-alias-state-error-primary); }
 .pc-form { display: flex; flex-direction: column; gap: 13px; }
 .pc-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .pc-label { color: var(--dsw-alias-label-secondary); font-size: 14.5px; font-weight: 650; letter-spacing: .01em; }
@@ -507,6 +562,8 @@ window.__ModuleLoader__.load({
   .pc-top { align-items: flex-start; }
   .pc-toolbar { width: 100%; }
   .pc-toolbar .pc-btn--primary { margin-left: auto; }
+  .pc-jump-caption { display: none; }
+  .pc-jump { padding-left: 5px; }
   .pc-cal-hint { display: none; }
   .pc-grid { min-width: 680px; }
   .pc-form-row { grid-template-columns: 1fr 1fr; }
@@ -550,6 +607,38 @@ window.__ModuleLoader__.load({
       return addDays(key, -weekdayMondayFirst(key))
     }
 
+    function jumpFieldsOf(key) {
+      const [year, month, day] = String(key).split('-')
+      return { year, month: String(Number(month)), day: String(Number(day)) }
+    }
+
+    function dateKeyFromJumpFields(yearText, monthText, dayText) {
+      const yearRaw = String(yearText).trim()
+      const monthRaw = String(monthText).trim()
+      const dayRaw = String(dayText).trim()
+      if (!/^\d{4}$/.test(yearRaw) || !/^\d{1,2}$/.test(monthRaw) || !/^\d{1,2}$/.test(dayRaw)) return ''
+      const year = Number(yearRaw)
+      const month = Number(monthRaw)
+      const day = Number(dayRaw)
+      if (year < 1970 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return ''
+      const date = new Date(year, month - 1, day, 12, 0, 0, 0)
+      if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return ''
+      return `${year}-${pad2(month)}-${pad2(day)}`
+    }
+
+    function oneMonthBefore(key) {
+      const [year, month, day] = String(key).split('-').map(Number)
+      let targetYear = year
+      let targetMonth = month - 1
+      if (targetMonth === 0) {
+        targetMonth = 12
+        targetYear -= 1
+      }
+      if (targetYear < 1970) return '1970-01-01'
+      const lastDay = new Date(targetYear, targetMonth, 0).getDate()
+      return `${String(targetYear).padStart(4, '0')}-${pad2(targetMonth)}-${pad2(Math.min(day, lastDay))}`
+    }
+
     function timeToMin(value) {
       if (typeof value !== 'string') return null
       const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim())
@@ -583,11 +672,11 @@ window.__ModuleLoader__.load({
     function formatDateLong(key, localeTag) {
       const date = parseDateKey(key)
       if (localeTag.startsWith('zh')) {
-        const monthDay = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(date)
+        const monthDay = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' }).format(date)
         const weekday = new Intl.DateTimeFormat('zh-CN', { weekday: 'long' }).format(date)
         return `${monthDay} ${weekday}`
       }
-      return new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(date)
+      return new Intl.DateTimeFormat('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }).format(date)
     }
 
     function formatShortDate(key, localeTag) {
@@ -983,6 +1072,107 @@ window.__ModuleLoader__.load({
                 saving && !confirmDelete ? t('保存中…') : (fromAI ? t('保存并添加') : t('保存'))))))))
     }
 
+    function CleanupModal(props) {
+      const { cutoff, today, count, busy, error, t, onClose, onConfirm } = props
+      const modalRef = useRef(null)
+      const keepRef = useRef(null)
+      const errorRef = useRef(null)
+
+      useEffect(() => {
+        if (error) errorRef.current?.focus()
+        else if (!busy) keepRef.current?.focus()
+      }, [error, busy])
+
+      useEffect(() => {
+        const onKeyDown = event => {
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            if (!busy) onClose()
+            return
+          }
+          if (event.key !== 'Tab') return
+          const modal = modalRef.current
+          if (!modal) return
+          const focusable = Array.from(modal.querySelectorAll(
+            'button:not([disabled]):not([tabindex="-1"]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          )).filter(element => element.offsetParent !== null)
+          if (focusable.length === 0) return
+          const first = focusable[0]
+          const last = focusable[focusable.length - 1]
+          const active = document.activeElement
+          if (event.shiftKey) {
+            if (active === first || !modal.contains(active)) {
+              event.preventDefault()
+              last.focus()
+            }
+          } else if (active === last || !modal.contains(active)) {
+            event.preventDefault()
+            first.focus()
+          }
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+      }, [busy, onClose])
+
+      return h('div', { className: 'pc-modal-overlay' },
+        h('div', {
+          ref: modalRef,
+          className: 'pc-modal',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-labelledby': 'pc-cleanup-title',
+          'aria-describedby': 'pc-cleanup-desc',
+        },
+        h('div', { className: 'pc-modal-head' },
+          h('div', null,
+            h('h2', { id: 'pc-cleanup-title', className: 'pc-modal-title' }, t('清理旧日程')),
+            h('div', { className: 'pc-modal-date' }, t('早于 {date}', { date: cutoff }))),
+          h('button', {
+            type: 'button',
+            className: 'pc-icon-btn',
+            onClick: onClose,
+            disabled: busy,
+            'aria-label': t('关闭弹窗'),
+            title: t('关闭弹窗'),
+          }, h(Icon, { name: 'close', size: 18 }))),
+        h('div', { className: 'pc-cleanup-body' },
+          h('div', { className: 'pc-cleanup-count' },
+            h('strong', null, count > 0
+              ? t('将删除 {count} 项旧日程', { count })
+              : t('没有需要清理的旧日程')),
+            h('p', { id: 'pc-cleanup-desc' }, t(
+              '按今天（{today}）往前推一个月计算；早于 {cutoff} 的日程会被永久删除，{cutoff} 当天及之后的日程会保留。',
+              { today, cutoff },
+            ))),
+          count > 0 ? h('div', { className: 'pc-modal-hint pc-cleanup-hint' },
+            h(Icon, { name: 'alert', size: 15 }),
+            h('span', null, t('此操作无法撤销。'))) : null,
+          error ? h('div', {
+            ref: errorRef,
+            id: 'pc-cleanup-error',
+            className: 'pc-error-box',
+            role: 'alert',
+            tabIndex: -1,
+          }, h(Icon, { name: 'alert', size: 15 }), h('span', null, error)) : null),
+        h('div', { className: 'pc-modal-foot' },
+          h('div', { className: 'pc-modal-foot-right' },
+            h('button', {
+              ref: keepRef,
+              type: 'button',
+              className: 'pc-btn',
+              disabled: busy,
+              onClick: onClose,
+            }, count === 0 ? t('关闭') : t('保留')),
+            h('button', {
+              type: 'button',
+              className: 'pc-btn pc-btn--danger',
+              disabled: busy || count === 0,
+              onClick: onConfirm,
+            },
+            busy ? h('span', { className: 'pc-spinner pc-spinner--sm' }) : h(Icon, { name: 'trash', size: 14 }),
+            busy ? t('正在清理…') : (count === 0 ? t('无需清理') : t('清理 {count} 项', { count })))))))
+    }
+
     function CalendarPage(props) {
       const localeService = props.localeService
       const [, setLocaleTick] = useState(0)
@@ -1021,12 +1211,20 @@ window.__ModuleLoader__.load({
       const [aiPlan, setAiPlan] = useState(null)
       const [warningsExpanded, setWarningsExpanded] = useState(false)
       const [aiApplying, setAiApplying] = useState(false)
+      const [jump, setJump] = useState(() => jumpFieldsOf(anchorDate))
+      const [jumpError, setJumpError] = useState('')
+      const [jumpInvalidFields, setJumpInvalidFields] = useState([])
+      const [cleanupOpen, setCleanupOpen] = useState(false)
+      const [cleanupBusy, setCleanupBusy] = useState(false)
+      const [cleanupError, setCleanupError] = useState('')
 
       const mountedRef = useRef(true)
       const didLoadRef = useRef(false)
       const inFlightRef = useRef(false)
+      const loadSeqRef = useRef(0)
       const aiBusyRef = useRef(false)
       const applyingRef = useRef(false)
+      const cleanupBusyRef = useRef(false)
       const toastTimerRef = useRef(null)
       const scrolledRef = useRef(false)
       const scrollRef = useRef(null)
@@ -1054,8 +1252,9 @@ window.__ModuleLoader__.load({
         })
       }
 
-      const load = useCallback(async silent => {
-        if (silent && inFlightRef.current) return
+      const load = useCallback(async (silent, force = false) => {
+        if (silent && inFlightRef.current && !force) return
+        const loadId = ++loadSeqRef.current
         inFlightRef.current = true
         if (!silent) {
           setLoading(true)
@@ -1063,20 +1262,22 @@ window.__ModuleLoader__.load({
         }
         try {
           const data = await apiRequest('state', { method: 'GET' })
-          if (!mountedRef.current) return
+          if (!mountedRef.current || loadId !== loadSeqRef.current) return
           setEvents(Array.isArray(data.events) ? data.events : [])
           setLoaded(true)
           didLoadRef.current = true
           setLoadError('')
         } catch (error) {
-          if (!mountedRef.current) return
+          if (!mountedRef.current || loadId !== loadSeqRef.current) return
           if (!silent || !didLoadRef.current) {
             setLoadError(errorMessage(error))
             setLoaded(true)
           }
         } finally {
-          inFlightRef.current = false
-          if (mountedRef.current && !silent) setLoading(false)
+          if (loadId === loadSeqRef.current) {
+            inFlightRef.current = false
+            if (mountedRef.current) setLoading(false)
+          }
         }
       }, [])
 
@@ -1109,7 +1310,18 @@ window.__ModuleLoader__.load({
         if (aiAbortRef.current) aiAbortRef.current.abort()
       }, [])
 
+      useEffect(() => {
+        setJump(jumpFieldsOf(anchorDate))
+        setJumpError('')
+        setJumpInvalidFields([])
+      }, [anchorDate])
+
       const todayKey = dateKeyOf(now)
+      const cleanupCutoff = useMemo(() => oneMonthBefore(todayKey), [todayKey])
+      const oldEventCount = useMemo(
+        () => events.filter(event => event.date < cleanupCutoff).length,
+        [events, cleanupCutoff],
+      )
       const days = useMemo(() => {
         if (view === 'week') {
           const weekStart = startOfWeek(anchorDate)
@@ -1243,6 +1455,123 @@ window.__ModuleLoader__.load({
         setForm(current => current ? { ...current, start, end } : current)
         if (formError) setFormError('')
         if (focusField) setFocusField(null)
+      }
+      const changeJumpField = (field, value) => {
+        const limit = field === 'year' ? 4 : 2
+        setJump(current => ({ ...current, [field]: String(value).replace(/\D/g, '').slice(0, limit) }))
+        if (jumpError) {
+          setJumpError('')
+          setJumpInvalidFields([])
+        }
+      }
+      const goToDate = key => {
+        setJump(jumpFieldsOf(key))
+        setJumpError('')
+        setJumpInvalidFields([])
+        setAnchorDate(key)
+      }
+      const focusJumpField = field => {
+        if (typeof document === 'undefined') return
+        const input = document.getElementById(`pc-jump-${field}`)
+        if (input && typeof input.focus === 'function') input.focus()
+      }
+      const submitJump = event => {
+        if (event && typeof event.preventDefault === 'function') event.preventDefault()
+        const year = jump.year.trim()
+        const month = jump.month.trim()
+        const day = jump.day.trim()
+        const missing = []
+        if (!/^\d{4}$/.test(year)) missing.push('year')
+        if (!/^\d{1,2}$/.test(month)) missing.push('month')
+        if (!/^\d{1,2}$/.test(day)) missing.push('day')
+        if (missing.length > 0) {
+          setJumpError(t('请输入完整的年、月、日。'))
+          setJumpInvalidFields(missing)
+          focusJumpField(missing[0])
+          return
+        }
+        const yearValue = Number(year)
+        const monthValue = Number(month)
+        const dayValue = Number(day)
+        const invalid = []
+        if (yearValue < 1970 || yearValue > 9999) invalid.push('year')
+        if (monthValue < 1 || monthValue > 12) invalid.push('month')
+        if (dayValue < 1 || dayValue > 31) invalid.push('day')
+        let key = ''
+        if (invalid.length === 0) {
+          key = dateKeyFromJumpFields(year, month, day)
+          if (key === '') invalid.push('day')
+        }
+        if (key === '') {
+          setJumpError(t('请输入有效的年月日。'))
+          setJumpInvalidFields(invalid)
+          focusJumpField(invalid[0] || 'day')
+          return
+        }
+        goToDate(key)
+      }
+      const openCleanup = () => {
+        if (cleanupBusyRef.current || applyingRef.current || loading) return
+        rememberTrigger()
+        setCleanupError('')
+        setCleanupOpen(true)
+      }
+      const closeCleanup = () => {
+        if (cleanupBusyRef.current) return
+        setCleanupOpen(false)
+        setCleanupError('')
+        restoreTriggerFocus()
+      }
+
+      async function confirmCleanup() {
+        if (cleanupBusyRef.current || applyingRef.current || oldEventCount === 0) return
+        cleanupBusyRef.current = true
+        setCleanupBusy(true)
+        setCleanupError('')
+        try {
+          const data = await apiRequest('action', {
+            method: 'POST',
+            body: JSON.stringify({ action: 'cleanupOld', today: todayKey }),
+          })
+          const cutoff = typeof data.cutoff === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.cutoff)
+            ? data.cutoff
+            : cleanupCutoff
+          const deleted = Number.isFinite(Number(data.deleted)) ? Number(data.deleted) : oldEventCount
+          const remaining = events.filter(item => item.date >= cutoff)
+          setEvents(remaining)
+          setAiPlan(plan => {
+            if (!plan) return plan
+            return {
+              ...plan,
+              events: plan.events.map(item => {
+                const duplicate = remaining.some(event =>
+                  event.date === item.date && event.start === item.start
+                  && event.end === item.end && event.title === item.title)
+                const itemStart = timeToMin(item.start) ?? 0
+                const itemEnd = timeToMin(item.end) ?? 0
+                const conflicts = duplicate ? [] : remaining
+                  .filter(event => event.date === item.date
+                    && (timeToMin(event.start) ?? 0) < itemEnd
+                    && itemStart < (timeToMin(event.end) ?? 0))
+                  .map(event => ({ id: event.id, title: event.title, date: event.date, start: event.start, end: event.end }))
+                return { ...item, duplicate, conflicts, _selected: duplicate ? false : item._selected }
+              }),
+            }
+          })
+          if (anchorDate < cutoff) setAnchorDate(todayKey)
+          setCleanupOpen(false)
+          setCleanupError('')
+          showToast(deleted > 0
+            ? t('已清理 {count} 项旧日程', { count: deleted })
+            : t('没有需要清理的旧日程'))
+          restoreTriggerFocus()
+          if (mountedRef.current) void load(true, true)
+        } catch (error) {
+          setCleanupError(t('清理失败：{error}', { error: errorDisplay(t, error, isZh) }))
+        } finally {
+          cleanupBusyRef.current = false
+          setCleanupBusy(false)
+        }
       }
 
       const removeProposal = key => {
@@ -1433,7 +1762,7 @@ window.__ModuleLoader__.load({
       }
 
       async function applySelected() {
-        if (!aiPlan || applyingRef.current || aiLoading) return
+        if (!aiPlan || applyingRef.current || aiLoading || cleanupBusyRef.current || cleanupOpen) return
         const chosen = aiPlan.events.filter(item => item._selected)
         if (chosen.length === 0) {
           setAiError(t('请至少选择一项建议。'))
@@ -1539,7 +1868,7 @@ window.__ModuleLoader__.load({
               ),
               'aria-pressed': day === anchorDate,
               'aria-label': `${formatDateLong(day, localeTag)}，${t('共 {count} 项', { count })}`,
-              onClick: () => setAnchorDate(day),
+              onClick: () => goToDate(day),
             },
             h('span', { className: 'pc-day-weekday' }, weekdayShort(day, localeTag)),
             h('span', { className: 'pc-day-num-row' },
@@ -1643,7 +1972,7 @@ window.__ModuleLoader__.load({
         const selectedCount = proposals.filter(item => item._selected).length
         const warningItems = aiPlan ? aiPlan.warnings : []
         const visibleWarnings = warningsExpanded ? warningItems : warningItems.slice(0, 3)
-        const planBusy = aiLoading || aiApplying
+        const planBusy = aiLoading || aiApplying || cleanupOpen
         const planError = aiPlan && aiError ? aiError : ''
         const generationError = !aiPlan && aiError ? aiError : ''
         return h('section', { className: 'pc-panel', 'aria-label': t('AI 智能排程') },
@@ -1835,6 +2164,39 @@ window.__ModuleLoader__.load({
       const navPrevLabel = view === 'week' ? t('上一周') : t('上一天')
       const navNextLabel = view === 'week' ? t('下一周') : t('下一天')
 
+      function renderDateJump() {
+        const isInvalidField = field => jumpInvalidFields.includes(field)
+        const jumpInput = (field, maxLength, className, placeholder, label) => h('label', { className: 'pc-jump-field' },
+          h('span', null, label),
+          h('input', {
+            id: `pc-jump-${field}`,
+            className: cx('pc-jump-input', className),
+            type: 'text',
+            inputMode: 'numeric',
+            autoComplete: 'off',
+            maxLength,
+            placeholder,
+            value: jump[field],
+            'aria-label': label,
+            'aria-invalid': isInvalidField(field) ? true : undefined,
+            'aria-describedby': isInvalidField(field) ? 'pc-jump-error' : undefined,
+            onChange: event => changeJumpField(field, event.target.value),
+          }))
+        return h('div', { className: 'pc-jump-wrap' },
+          h('form', {
+            className: 'pc-jump',
+            onSubmit: submitJump,
+            noValidate: true,
+            'aria-label': t('按年月日跳转'),
+          },
+          h('span', { className: 'pc-jump-caption', 'aria-hidden': true }, t('跳至')),
+          jumpInput('year', 4, 'pc-jump-input--year', 'YYYY', t('年')),
+          jumpInput('month', 2, '', 'MM', t('月')),
+          jumpInput('day', 2, '', 'DD', t('日')),
+          h('button', { type: 'submit', className: 'pc-btn pc-btn--sm pc-jump-go' }, t('跳转'))),
+          jumpError ? h('p', { id: 'pc-jump-error', className: 'pc-jump-error', role: 'alert' }, jumpError) : null)
+      }
+
       return h('div', { className: 'pc-root', 'data-pc-root': 'true' },
         h('style', null, CSS),
         h('header', { className: 'pc-top' },
@@ -1853,25 +2215,37 @@ window.__ModuleLoader__.load({
             h('button', {
               type: 'button',
               className: 'pc-btn',
-              onClick: () => setAnchorDate(dateKeyOf(new Date())),
+              onClick: () => goToDate(dateKeyOf(new Date())),
             }, t('今天')),
             h('button', {
               type: 'button',
               className: 'pc-btn pc-btn--icon',
-              onClick: () => setAnchorDate(addDays(anchorDate, -navStep)),
+              onClick: () => goToDate(addDays(anchorDate, -navStep)),
               title: navPrevLabel,
               'aria-label': navPrevLabel,
             }, h(Icon, { name: 'left', size: 16 })),
             h('button', {
               type: 'button',
               className: 'pc-btn pc-btn--icon',
-              onClick: () => setAnchorDate(addDays(anchorDate, navStep)),
+              onClick: () => goToDate(addDays(anchorDate, navStep)),
               title: navNextLabel,
               'aria-label': navNextLabel,
             }, h(Icon, { name: 'right', size: 16 })),
+            renderDateJump(),
             h('div', { className: 'pc-seg', role: 'group', 'aria-label': t('个人日程') },
               h('button', { type: 'button', 'aria-pressed': view === 'week', onClick: () => setView('week') }, t('周')),
               h('button', { type: 'button', 'aria-pressed': view === 'day', onClick: () => setView('day') }, t('日'))),
+            h('button', {
+              type: 'button',
+              className: 'pc-btn pc-btn--danger-ghost',
+              disabled: loading || aiApplying || cleanupBusy,
+              onClick: openCleanup,
+              title: t('清理一个月前的日程'),
+              'aria-label': t('清理旧日程'),
+            },
+            h(Icon, { name: 'trash', size: 15 }),
+            h('span', null, t('清理旧日程')),
+            oldEventCount > 0 ? h('span', { className: 'pc-btn-count', 'aria-hidden': true }, String(oldEventCount)) : null),
             h('button', {
               ref: newButtonRef,
               type: 'button',
@@ -1884,6 +2258,16 @@ window.__ModuleLoader__.load({
             renderAiPanel(),
             renderAgenda())),
         renderModal(),
+        cleanupOpen ? h(CleanupModal, {
+          cutoff: cleanupCutoff,
+          today: todayKey,
+          count: oldEventCount,
+          busy: cleanupBusy,
+          error: cleanupError,
+          t,
+          onClose: closeCleanup,
+          onConfirm: confirmCleanup,
+        }) : null,
         toast !== '' ? h('div', { className: 'pc-toast', role: 'status', 'aria-live': 'polite' }, toast) : null)
     }
 

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Personal calendar",
-    "description": "Plan your personal schedule in an hourly week calendar in the DSH sidebar. Add, edit, and delete events by hand, or describe your plans in natural language and let AI draft suggestions you confirm one by one. The page includes an AI planner and a daily agenda; calendar_* tools also let chat query, create, or update events. Events are stored in a local JSON file under the DSH data directory, with no dependency on other plugins. AI planning calls the configured default chat model and never saves anything without confirmation."
+    "description": "Plan your personal schedule in an hourly week calendar in the DSH sidebar. Add, edit, and delete events by hand, jump to any date by entering year, month, and day, clean up events older than one month, or describe your plans in natural language and let AI draft suggestions you confirm one by one. The page includes an AI planner and a daily agenda; calendar_* tools also let chat query, create, or update events. Events are stored in a local JSON file under the DSH data directory, with no dependency on other plugins, and existing data from earlier versions can be used directly. AI planning calls the configured default chat model and never saves anything without confirmation."
   }
 }

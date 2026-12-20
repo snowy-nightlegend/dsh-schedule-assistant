@@ -11,6 +11,7 @@ import {
   findConflicts,
   isValidDateKey,
   localDateKey,
+  oneMonthBeforeKey,
   parseAiPlanReply,
 } from './src/core.js'
 
@@ -103,6 +104,22 @@ export class CalendarService {
   async remove(id) {
     await this.store.remove(id)
     return { deleted: true, id }
+  }
+
+  async cleanupOld(today) {
+    let todayKey
+    if (today === undefined || today === null || today === '') {
+      const value = this.now()
+      const safeNow = value instanceof Date && !Number.isNaN(value.getTime()) ? value : new Date()
+      todayKey = localDateKey(safeNow)
+    } else if (typeof today === 'string' && isValidDateKey(today.trim())) {
+      todayKey = today.trim()
+    } else {
+      throw new CalendarError('VALIDATION', 'today 日期格式应为 YYYY-MM-DD。')
+    }
+    const cutoff = oneMonthBeforeKey(todayKey)
+    const result = await this.store.removeBefore(cutoff)
+    return { deleted: result.deleted, cutoff, today: todayKey }
   }
 
   async createMany(events, source = 'ai') {
@@ -246,6 +263,7 @@ export class CalendarService {
     if (action === 'create') return await this.create(body.event, 'manual')
     if (action === 'update') return await this.update(body.id, body.patch ?? body.event)
     if (action === 'delete') return await this.remove(body.id)
+    if (action === 'cleanupOld') return await this.cleanupOld(body.today)
     if (action === 'createMany') return await this.createMany(body.events, 'ai')
     if (action === 'aiPlan') return await this.aiPlan(body)
     throw new CalendarError('VALIDATION', `不支持的 action：${String(action)}`)

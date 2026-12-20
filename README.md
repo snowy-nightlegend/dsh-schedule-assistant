@@ -2,12 +2,14 @@
 
 一个自包含的 DeepSeek Harness 个人日程插件：在 DSH 侧栏中用小时级周 / 日视图安排日程，手动新增、修改、删除，或者让 AI 把一段自然语言拆成可逐项确认的日程建议。插件不依赖任何其他已安装插件，只使用 DSH 的公开运行时服务（`webServer`、`tools`、`locale`、`slots`、模型服务）与浏览器自带的 `fetch`。
 
-当前版本：**1.0.0**。本仓库仅通过 GitHub 以源码形式发布，暂不提交到插件市场。
+当前版本：**1.0.1**。本仓库仅通过 GitHub 以源码形式发布，暂不提交到插件市场。
 
 ## 功能
 
 - **小时级日历**：周一至周日的周视图与单日视图，24 小时时间轴，支持 15 分钟粒度的起止时间；事件按真实时间定位，重叠日程自动并排显示。可切换今天、前后翻页，点击「日 / 周」切换视图；点击空白时段会以该日期和整点为默认值打开新建表单。
+- **日期跳转**：顶部工具栏可直接输入年、月、日并点击「跳转」，立即切换到对应日期。周视图会定位到该日期所在的周并高亮选中日，日视图显示当天，右侧「当日日程」同步更新；无效日期会在输入区提示，不改变当前视图。
 - **手动管理**：新建、编辑、删除日程（删除有二次确认）。字段包括标题、日期、开始 / 结束时间、分类（工作、学习、生活、健康、其他）与备注；新建与编辑弹窗内提供「全天 00:00–24:00」和「工作时间 09:00–17:00」两个快速时间选择按钮，点选后直接同时设定开始和结束时间；右侧「当日日程」按时间列出所选日期的全部安排。
+- **一键清理旧日程**：顶部「清理旧日程」会按本地今天往前推一个公历月得到截止日，先显示待清理数量与明确的日期范围，再一次性删除严格早于截止日的全部日程。截止日当天及之后的日程保留。例如今天是 2026-12-20，则清理 2026-11-20 之前的日程；月末会自动按目标月份的天数处理（如 3 月 31 日对应 2 月最后一天）。清理不可撤销，因此仍需在确认框中点「清理」；旧日程为 0 时不会删除任何日程。
 - **AI 智能排程**：
   - 页面右侧输入自然语言（如“明天上午 9 点项目评审 1 小时，下午 2 点写周报，晚上 7 点健身”），点击「AI 解析日程」；
   - 服务端把日期对照表、当前时间、用户所选参考日与已有日程一起交给当前默认对话模型，要求返回结构化 JSON；
@@ -34,10 +36,15 @@
 
 插件的包名与仓库名为 `dsh-schedule-assistant`；界面入口标题仍为「个人日程」。本地接口路径与数据目录继续沿用 `personal-calendar` 标识，以保持已有日程数据兼容。
 
+### 从 1.0.0 升级
+
+直接用 1.0.1 替换或更新本地插件目录并在 DSH 中重新启用即可。1.0.1 继续读取 1.0.0 的同一数据文件与 `version: 1` 格式，记录字段没有变化，已有日程无需导出、导入或手工迁移；旧版本回退后也能读取同一文件。升级本身不会删除任何日程，只有你确认执行「清理旧日程」时才会按上述规则删除。
+
 ## 数据与隐私
 
 - 日程保存在本机 JSON 文件：`$DSH_HOME/personal-calendar/events.json`；如果未设置 `DSH_HOME`，使用 `~/.dsh/personal-calendar/events.json`。可用环境变量 `DSH_PERSONAL_CALENDAR_FILE` 覆盖为完整文件路径。
 - 写入采用“临时文件 + 原子重命名”；同一 Host 进程内的并发写入会排队执行。若数据文件损坏，插件会报错并保持原文件不变，不会静默清空。
+- 旧日程批量清理与普通增删改共用同一条写入队列，只做一次原子写入；如果文件损坏，清理同样会报错且不改动原文件。清理没有撤销或回收站。
 - 删除插件不会自动删除这个数据文件；重新安装后可继续使用。需要清空日历时，手动删除该文件即可（请先停用插件或确认没有并发写入）。
 - AI 排程只会在用户点击「AI 解析日程」或调用 `calendar_ai_plan` 时，把当前请求文本、相关日期范围、当前时间与你已有的相关日程发送给**当前配置的默认模型提供方**；不会访问其他插件的数据，也不会自动保存生成结果。没有可用模型时，手动日程功能完全不受影响。
 
@@ -45,6 +52,7 @@
 
 - 一条日程属于同一天，不支持跨日事件；需要通宵时请拆成两条（例如前一天到 `24:00`，后一天从 `00:00` 开始）。`24:00` 仅可作为结束时间。
 - 日期使用本地日历日期 `YYYY-MM-DD`，时间使用本地墙钟时间 `HH:MM`，不做时区换算；AI 解析以用户浏览器的本地日期与时区为准。
+- 「清理旧日程」以浏览器本地日期作为“今天”，按公历月回退一个月（遇到目标月没有同一天时取该月最后一天）；只删除日期严格早于截止日的日程，截止日当天保留。判定只看日程日期，与开始时间、创建时间无关。服务端会拒绝无效的日期参数。
 - 事件不重复占位（结束时间等于另一条的开始时间不算冲突）。分类只影响颜色与文字标签，不对可用时段做硬限制。
 - AI 解析最多返回 40 条建议，单次输入最多 4000 字符；批量添加一次最多 60 条，完全相同的（同日期、同起止时间、同标题）日程会自动跳过并在页面上提示。AI 请求超时 65 秒。
 - 页面每 25 秒以及在窗口重新获得焦点时静默刷新一次，以便看到通过对话工具写入的改动；没有 WebSocket 或推送通道。
@@ -53,14 +61,16 @@
 ## 界面入口
 
 - 侧栏面板列表中的「个人日程」（Personal calendar）图标：打开中央的日程页面。
-- 页面上方：标题、日期范围与数量、今天 / 上一页 / 下一页、周 / 日切换、新建日程。
+- 页面上方：标题、日期范围与数量、今天 / 上一页 / 下一页、按年月日跳转、周 / 日切换、清理旧日程、新建日程。
 - 页面左侧：小时时间轴；右侧：AI 智能排程与当日日程。
 - 界面文案通过 Client 的 `locale` 服务提供中文与英文两套字典，跟随 DSH 当前语言；日期和时间格式使用浏览器 `Intl`。
 
 ## 开发与测试
 
 ```powershell
-node --test test/core.test.mjs
+npm test
+# 或分别运行：
+node --test test/core.test.mjs test/client-localization.test.mjs test/client-helpers.test.mjs
 node --check index.js
 node --check client.js
 node --check src/core.js
@@ -71,16 +81,19 @@ node --check src/core.js
 - `index.js`：Host 插件入口，注册页面调用的 HTTP 路由与 6 个 Agent 工具；`CalendarService` 为页面与工具共享的业务入口。
 - `src/core.js`：日期 / 时间规范化、校验、冲突检测、文件存储、AI 提示词构造与回复解析。
 - `client.js`：通过 `window.__ModuleLoader__` 注册的 Client 模块，提供侧栏入口图标与 `main` 面板页面；不导入任何 Harness Client 包，仅通过 `require('react')` 取 React。
-- `test/core.test.mjs`：核心逻辑、模型调用（假 LLM）、HTTP 路由与工具接口测试。
+- `test/core.test.mjs`：核心逻辑、v1.0.0 数据兼容、旧日程清理、模型调用（假 LLM）、HTTP 路由与工具接口测试。
+- `test/client-localization.test.mjs`：中英文界面字典一致性，以及所有 `t()` 字面量文案均有翻译。
+- `test/client-helpers.test.mjs`：日期跳转的客户端校验（闰年、非法日期）、客户端与服务端“一个月前”算法一致性。
 - `locale/`、`icon.svg`：插件管理器的显示元数据与原创图标。
 
 ## 接口速查（供维护者）
 
 - `GET /api/personal-calendar/state?from=YYYY-MM-DD&to=YYYY-MM-DD`：返回全部或范围内日程。
-- `POST /api/personal-calendar/action`：JSON 请求体，`action` 为 `list | create | update | delete | createMany | aiPlan`。
+- `POST /api/personal-calendar/action`：JSON 请求体，`action` 为 `list | create | update | delete | cleanupOld | createMany | aiPlan`。
   - `create`：`{ "action": "create", "event": { title, date, start, end, category?, notes? } }`
   - `update`：`{ "action": "update", "id": "...", "patch": { ...任意需修改字段 } }`
   - `delete`：`{ "action": "delete", "id": "..." }`
+  - `cleanupOld`：`{ "action": "cleanupOld", "today": "YYYY-MM-DD" }`（`today` 可省略，默认使用 Host 本地今天）。返回 `{ ok: true, deleted, cutoff, today }`；`cutoff` 是 `today` 往前一个公历月，删除 `date < cutoff` 的日程。
   - `createMany`：`{ "action": "createMany", "events": [ ... ] }`
   - `aiPlan`：`{ "action": "aiPlan", "text": "...", "referenceDate": "YYYY-MM-DD", "today": "YYYY-MM-DD", "nowText": "...", "timezone": "Asia/Shanghai", "offsetMinutes": -480 }`
 - 两个路由都通过 `ctx.webServer.register` 注册，沿用 WebServer 的默认鉴权（仅已认证的同源页面可访问）。

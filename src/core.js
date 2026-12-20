@@ -88,6 +88,24 @@ export function addDaysKey(key, days) {
   return dateKeyFromUtc(date)
 }
 
+/**
+ * Return the same local calendar day one month earlier. If that day does not
+ * exist in the target month it is clamped to that month's last day.
+ */
+export function oneMonthBeforeKey(key) {
+  if (!isValidDateKey(key)) fail('VALIDATION', '日期格式应为 YYYY-MM-DD')
+  const [year, month, day] = key.split('-').map(Number)
+  let targetYear = year
+  let targetMonth = month - 1
+  if (targetMonth === 0) {
+    targetMonth = 12
+    targetYear -= 1
+  }
+  if (targetYear < 1970) return '1970-01-01'
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth, 0)).getUTCDate()
+  return `${String(targetYear).padStart(4, '0')}-${String(targetMonth).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`
+}
+
 /** Monday = 0 … Sunday = 6. */
 export function weekdayIndexMondayFirst(key) {
   return (utcDateOfKey(key).getUTCDay() + 6) % 7
@@ -371,6 +389,18 @@ export class CalendarStore {
       if (index === -1) fail('NOT_FOUND', '没有找到这条日程，它可能已被删除。', 404)
       const [removed] = doc.events.splice(index, 1)
       return removed
+    })
+  }
+
+  /** Delete every event strictly before the cutoff date, in one atomic write. */
+  async removeBefore(cutoff) {
+    if (typeof cutoff !== 'string' || !isValidDateKey(cutoff)) {
+      fail('VALIDATION', '截止日期格式应为 YYYY-MM-DD。')
+    }
+    return await this._mutate(doc => {
+      const removed = doc.events.filter(event => event.date < cutoff)
+      doc.events = doc.events.filter(event => event.date >= cutoff)
+      return { deleted: removed.length, events: removed }
     })
   }
 

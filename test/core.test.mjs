@@ -18,6 +18,7 @@ import {
   normalizeDateLoose,
   normalizeEventInput,
   normalizeTimeLoose,
+  oneMonthBeforeKey,
   parseAiPlanReply,
   startOfWeekKey,
   timeToMinutes,
@@ -75,6 +76,20 @@ test('date, weekday and time helpers handle local calendar values', () => {
   assert.equal(normalizeCategoryLoose('工作'), 'work')
   assert.equal(normalizeCategoryLoose('运动健康'), 'health')
   assert.equal(normalizeCategoryLoose('unknown'), 'other')
+})
+
+test('oneMonthBeforeKey subtracts a calendar month and clamps month-end dates', () => {
+  assert.equal(oneMonthBeforeKey('2026-12-20'), '2026-11-20')
+  assert.equal(oneMonthBeforeKey('2026-01-15'), '2025-12-15')
+  assert.equal(oneMonthBeforeKey('2026-03-31'), '2026-02-28')
+  assert.equal(oneMonthBeforeKey('2024-03-31'), '2024-02-29')
+  assert.equal(oneMonthBeforeKey('2026-05-31'), '2026-04-30')
+  assert.equal(oneMonthBeforeKey('2026-12-31'), '2026-11-30')
+  assert.equal(oneMonthBeforeKey('1970-01-31'), '1970-01-01')
+  assert.throws(
+    () => oneMonthBeforeKey('2026-02-30'),
+    error => error instanceof CalendarError && error.code === 'VALIDATION',
+  )
 })
 
 test('normalizeEventInput validates and normalizes events', () => {
@@ -189,6 +204,126 @@ test('store serializes concurrent writes and createMany skips duplicates', async
     assert.equal(result.events[0].source, 'ai')
     assert.equal(result.skipped, 2)
     assert.equal((await store.list()).length, 4)
+  })
+})
+
+test('store removeBefore deletes only dates strictly before the cutoff in one atomic pass', async () => {
+  await withStore(async (store, dir) => {
+    await store.create(event({ title: '旧日程一', date: '2026-11-18' }), { source: 'manual' })
+    await store.create(event({ title: '旧日程二', date: '2026-11-19', category: 'study' }), { source: 'ai' })
+    await store.create(event({
+      title: '截止日当天保留',
+      date: '2026-11-20',
+      start: '11:00',
+      end: '12:00',
+      category: 'health',
+      notes: '不能误删',
+    }), { source: 'agent' })
+    await store.create(event({ title: '更晚的日程', date: '2026-12-25' }), { source: 'manual' })
+
+    const before = await store.list()
+    const result = await store.removeBefore('2026-11-20')
+    assert.equal(result.deleted, 2)
+    assert.deepEqual(result.events.map(item => item.title), ['旧日程一', '旧日程二'])
+    assert.deepEqual(await store.list(), before.filter(item => item.date >= '2026-11-20'))
+
+    const raw = JSON.parse(await readFile(join(dir, 'events.json'), 'utf8'))
+    assert.equal(raw.version, 1)
+    assert.deepEqual(raw.events.map(item => item.date), ['2026-11-20', '2026-12-25'])
+    assert.equal(raw.events[0].source, 'agent')
+    assert.equal(raw.events[0].notes, '不能误删')
+
+    const again = await store.removeBefore('2026-11-20')
+    assert.equal(again.deleted, 0)
+    assert.equal((await store.list()).length, 2)
+    await assert.rejects(store.removeBefore('2026-11-31'), error => error.code === 'VALIDATION')
+
+    await writeFile(join(dir, 'events.json'), '{broken', 'utf8')
+    await assert.rejects(store.removeBefore('2026-12-01'), error => error.code === 'DATA_CORRUPT')
+    assert.equal(await readFile(join(dir, 'events.json'), 'utf8'), '{broken')
+  })
+})
+
+test('v1.0.1 reads a v1.0.0 events.json directly and cleanup leaves unaffected records intact', async () => {
+  await withStore(async (store, dir) => {
+    const legacyEvents = [
+      event({
+        id: 'evt_v100_old_sep',
+        title: '九月旧日程',
+        date: '2026-09-10',
+        source: 'ai',
+        createdAt: '2026-09-01T08:00:00.000Z',
+        updatedAt: '2026-09-01T08:00:00.000Z',
+      }),
+      event({
+        id: 'evt_v100_old_boundary_minus_one',
+        title: '截止日前一天',
+        date: '2026-11-19',
+        category: 'life',
+        notes: '旧版本写入的备注',
+        source: 'agent',
+        createdAt: '2026-11-01T08:00:00.000Z',
+        updatedAt: '2026-11-02T08:00:00.000Z',
+      }),
+      event({
+        id: 'evt_v100_keep_boundary',
+        title: '截止日当天',
+        date: '2026-11-20',
+        start: '00:00',
+        end: '24:00',
+        category: 'study',
+        notes: '保留原始字段',
+        source: 'manual',
+        createdAt: '2026-11-10T08:00:00.000Z',
+        updatedAt: '2026-11-11T08:00:00.000Z',
+      }),
+      event({
+        id: 'evt_v100_keep_future',
+        title: '十二月安排',
+        date: '2026-12-25',
+        category: 'work',
+        notes: '照常营业',
+        source: 'ai',
+        createdAt: '2026-12-01T08:00:00.000Z',
+        updatedAt: '2026-12-01T08:00:00.000Z',
+      }),
+    ]
+    await writeFile(
+      join(dir, 'events.json'),
+      `${JSON.stringify({ version: 1, events: legacyEvents }, null, 2)}\n`,
+      'utf8',
+    )
+
+    assert.deepEqual(await store.list(), legacyEvents)
+    const service = new CalendarService(store, { now: () => NOW })
+    const result = await service.cleanupOld('2026-12-20')
+    assert.deepEqual(result, { deleted: 2, cutoff: '2026-11-20', today: '2026-12-20' })
+
+    const remaining = await store.list()
+    assert.deepEqual(remaining, legacyEvents.slice(2))
+    const raw = JSON.parse(await readFile(join(dir, 'events.json'), 'utf8'))
+    assert.equal(raw.version, 1)
+    assert.deepEqual(raw.events, legacyEvents.slice(2))
+  })
+})
+
+test('CalendarService.cleanupOld derives the cutoff from today, validates input and deletes only old events', async () => {
+  await withStore(async (store, dir) => {
+    const service = new CalendarService(store, { now: () => new Date(2026, 11, 15, 12, 0, 0) })
+    await store.create(event({ title: '默认截止日前', date: '2026-11-14' }))
+    await store.create(event({ title: '默认截止日当天', date: '2026-11-15' }))
+    await store.create(event({ title: '最近安排', date: '2026-12-15' }))
+    const fromNow = await service.cleanupOld()
+    assert.deepEqual(fromNow, { deleted: 1, cutoff: '2026-11-15', today: '2026-12-15' })
+    assert.deepEqual((await store.list()).map(item => item.title), ['默认截止日当天', '最近安排'])
+
+    await store.create(event({ title: '显式日期前旧项', date: '2026-11-19' }))
+    await store.create(event({ title: '显式日期边界项', date: '2026-11-20' }))
+    const explicit = await service.cleanupOld('2026-12-20')
+    assert.deepEqual(explicit, { deleted: 2, cutoff: '2026-11-20', today: '2026-12-20' })
+    assert.deepEqual((await store.list()).map(item => item.title), ['显式日期边界项', '最近安排'])
+    await assert.rejects(service.cleanupOld('2026-02-30'), error => error.code === 'VALIDATION')
+    await assert.rejects(service.cleanupOld(123), error => error.code === 'VALIDATION')
   })
 })
 
@@ -414,6 +549,10 @@ test('CalendarService.handleAction shares create/update/delete/list/createMany b
     assert.equal(batch.skipped, 1)
     const deleted = await service.handleAction({ action: 'delete', id: created.event.id })
     assert.equal(deleted.deleted, true)
+    await service.handleAction({ action: 'create', event: event({ title: '更早的日程', date: '2026-10-01' }) })
+    const cleaned = await service.handleAction({ action: 'cleanupOld', today: '2027-02-15' })
+    assert.deepEqual(cleaned, { deleted: 2, cutoff: '2027-01-15', today: '2027-02-15' })
+    assert.equal((await store.list()).length, 0)
     await assert.rejects(service.handleAction({ action: 'unknown' }), error => error.code === 'VALIDATION')
   })
 })
@@ -478,6 +617,21 @@ test('HTTP routes return JSON for state, mutations, method errors and malformed 
     await actionRoute.handler(fakeRequest('POST', '/api/personal-calendar/action', JSON.stringify({ action: 'aiPlan', text: '明天开会' }), { 'content-type': 'application/json' }), res)
     assert.equal(res.status, 503)
     assert.equal(JSON.parse(res.body).code, 'AI_UNAVAILABLE')
+
+    res = fakeResponse()
+    await actionRoute.handler(fakeRequest('POST', '/api/personal-calendar/action', JSON.stringify({ action: 'cleanupOld', today: '2027-01-01' }), { 'content-type': 'application/json' }), res)
+    assert.equal(res.status, 200)
+    assert.deepEqual(JSON.parse(res.body), { ok: true, deleted: 0, cutoff: '2026-12-01', today: '2027-01-01' })
+
+    res = fakeResponse()
+    await actionRoute.handler(fakeRequest('POST', '/api/personal-calendar/action', JSON.stringify({ action: 'cleanupOld', today: '2027-02-15' }), { 'content-type': 'application/json' }), res)
+    assert.equal(res.status, 200)
+    assert.deepEqual(JSON.parse(res.body), { ok: true, deleted: 1, cutoff: '2027-01-15', today: '2027-02-15' })
+
+    res = fakeResponse()
+    await actionRoute.handler(fakeRequest('POST', '/api/personal-calendar/action', JSON.stringify({ action: 'cleanupOld', today: 'bad' }), { 'content-type': 'application/json' }), res)
+    assert.equal(res.status, 400)
+    assert.equal(JSON.parse(res.body).code, 'VALIDATION')
   })
 })
 

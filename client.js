@@ -2928,8 +2928,8 @@ window.__ModuleLoader__.load({
             }, h(Icon, { name: 'right', size: 16 })),
             renderDateJump(),
             h('div', { className: 'pc-seg', role: 'group', 'aria-label': t('个人日程') },
-              h('button', { type: 'button', 'aria-pressed': view === 'week', onClick: () => setView('week') }, t('周')),
               h('button', { type: 'button', 'aria-pressed': view === 'month', onClick: () => setView('month') }, t('月')),
+              h('button', { type: 'button', 'aria-pressed': view === 'week', onClick: () => setView('week') }, t('周')),
               h('button', { type: 'button', 'aria-pressed': view === 'day', onClick: () => setView('day') }, t('日'))),
             h('button', {
               type: 'button',

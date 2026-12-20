@@ -9,8 +9,9 @@ window.__ModuleLoader__.load({
     const API = 'api/personal-calendar'
     const HOUR_HEIGHT = 70
     const DAY_MINUTES = 1440
-    const CATEGORIES = ['work', 'study', 'life', 'health', 'other']
+    const BASE_CATEGORIES = ['work', 'study', 'life', 'health']
     const CAT_TEXT = { work: '工作', study: '学习', life: '生活', health: '健康', other: '其他' }
+    const CATEGORY_SWATCHES = ['#e5484d', '#f76b15', '#f5a524', '#30a46c', '#12a594', '#0091ff', '#3e63dd', '#8e4ec6', '#d6409f', '#8b5cf6', '#ad7f58', '#7e7f86']
 
     const ICON_PATHS = {
       plus: ['M12 5v14', 'M5 12h14'],
@@ -168,6 +169,20 @@ window.__ModuleLoader__.load({
       "网络请求失败，请检查 DSH 是否仍在运行。": "网络请求失败，请检查 DSH 是否仍在运行。",
       "把时间留给重要的事": "把时间留给重要的事",
       "个人日程，按小时安排": "个人日程，按小时安排",
+      "添加分类": "添加分类",
+      "新建自定义分类": "新建自定义分类",
+      "分类名称": "分类名称",
+      "例如：阅读": "例如：阅读",
+      "标志色": "标志色",
+      "使用颜色 {color}": "使用颜色 {color}",
+      "自定义标志色": "自定义标志色",
+      "预览": "预览",
+      "保存分类": "保存分类",
+      "添加分类失败：{error}": "添加分类失败：{error}",
+      "请填写分类名称。": "请填写分类名称。",
+      "已有同名分类，请换一个名称。": "已有同名分类，请换一个名称。",
+      "该名称已被内置分类使用，请换一个名称。": "该名称已被内置分类使用，请换一个名称。",
+      "已添加分类“{name}”": "已添加分类“{name}”",
     }
 
     const DICT_EN = {
@@ -309,6 +324,20 @@ window.__ModuleLoader__.load({
       "网络请求失败，请检查 DSH 是否仍在运行。": "Request failed. Check that DSH is still running.",
       "把时间留给重要的事": "Make room for what matters",
       "个人日程，按小时安排": "Your personal calendar, planned hour by hour",
+      "添加分类": "Add category",
+      "新建自定义分类": "New custom category",
+      "分类名称": "Category name",
+      "例如：阅读": "e.g. Reading",
+      "标志色": "Color",
+      "使用颜色 {color}": "Use color {color}",
+      "自定义标志色": "Custom color",
+      "预览": "Preview",
+      "保存分类": "Save category",
+      "添加分类失败：{error}": "Could not add category: {error}",
+      "请填写分类名称。": "Please enter a category name.",
+      "已有同名分类，请换一个名称。": "A category with that name already exists.",
+      "该名称已被内置分类使用，请换一个名称。": "That name is reserved for a built-in category.",
+      "已添加分类“{name}”": "Added category “{name}”",
     }
 
     const CSS = `
@@ -585,6 +614,23 @@ window.__ModuleLoader__.load({
 .pc-cat-btn { appearance: none; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 15px; font-weight: 600; cursor: pointer; transition: background .15s ease, border-color .15s ease, color .15s ease; }
 .pc-cat-btn:hover { border-color: var(--dsw-alias-border-l2); color: var(--dsw-alias-label-primary); }
 .pc-cat-btn[aria-checked="true"] { border-color: var(--pc-cat); background: color-mix(in srgb, var(--pc-cat) 11%, transparent); color: var(--dsw-alias-label-primary); }
+.pc-cat-radios { display: flex; flex-wrap: wrap; gap: 6px; }
+.pc-cat-add { border-style: dashed; border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 34%, var(--dsw-alias-border-l1)); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 4%, transparent); color: var(--dsw-alias-brand-primary); }
+.pc-cat-add:hover { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 9%, transparent); color: var(--dsw-alias-brand-primary); }
+.pc-cat-add[aria-expanded="true"] { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 11%, transparent); }
+.pc-cat-creator { display: flex; flex-direction: column; gap: 10px; margin-top: 3px; padding: 12px 13px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 12px; background: var(--dsw-alias-bg-base); }
+.pc-cat-creator-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.pc-cat-creator-title { font-size: 15px; font-weight: 700; }
+.pc-cat-preview { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 9px; border: 1px solid color-mix(in srgb, var(--pc-cat) 40%, var(--dsw-alias-border-l1)); border-radius: 999px; background: color-mix(in srgb, var(--pc-cat) 12%, transparent); color: var(--dsw-alias-label-primary); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.pc-cat-creator .pc-field { gap: 5px; }
+.pc-color-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pc-color-swatch { appearance: none; width: 26px; height: 26px; padding: 0; border: 2px solid var(--dsw-alias-bg-base); border-radius: 50%; background: var(--pc-swatch); box-shadow: 0 0 0 1px var(--dsw-alias-border-l2); cursor: pointer; }
+.pc-color-swatch:hover { box-shadow: 0 0 0 2px var(--dsw-alias-border-l2); }
+.pc-color-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--dsw-alias-bg-base), 0 0 0 4px var(--pc-swatch); }
+.pc-color-swatch:disabled, .pc-color-input:disabled { opacity: .5; cursor: not-allowed; }
+.pc-color-custom { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 4px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 999px; color: var(--dsw-alias-label-secondary); font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.pc-color-input { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+.pc-cat-creator-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .pc-delete-confirm { display: flex; flex-direction: column; gap: 9px; padding: 11px 13px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 30%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 7%, transparent); font-size: 15px; line-height: 1.5; }
 .pc-delete-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .pc-modal-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 3px; }
@@ -625,6 +671,44 @@ window.__ModuleLoader__.load({
 
     function cx(...values) {
       return values.filter(Boolean).join(' ')
+    }
+
+    function getCustomCategory(categories, id) {
+      if (!Array.isArray(categories)) return null
+      for (const item of categories) {
+        if (item && item.id === id) return item
+      }
+      return null
+    }
+
+    function categoryName(category, categories, t) {
+      const custom = getCustomCategory(categories, category)
+      if (custom) return custom.name
+      return t(CAT_TEXT[category] || CAT_TEXT.other)
+    }
+
+    function categoryTone(category, categories) {
+      const custom = getCustomCategory(categories, category)
+      if (custom) return { style: { '--pc-cat': custom.color } }
+      return { className: `pc-cat-${CAT_TEXT[category] ? category : 'other'}` }
+    }
+
+    function categoryChoices(categories, current, includeLegacyOther) {
+      const ids = BASE_CATEGORIES.slice()
+      for (const item of Array.isArray(categories) ? categories : []) {
+        if (item && typeof item.id === 'string' && item.id !== '' && !ids.includes(item.id)) ids.push(item.id)
+      }
+      if (includeLegacyOther || current === 'other') ids.push('other')
+      if (typeof current === 'string' && current !== '' && !ids.includes(current)) ids.push(current)
+      return ids
+    }
+
+    function nextCategoryColor(categories) {
+      const used = new Set((Array.isArray(categories) ? categories : []).map(item => String((item && item.color) || '').toLowerCase()))
+      for (const color of CATEGORY_SWATCHES) {
+        if (!used.has(color)) return color
+      }
+      return CATEGORY_SWATCHES[0]
     }
 
     function pad2(value) {
@@ -934,9 +1018,131 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M5.4 10.5h2M8.6 10.5h2' }))
     }
 
+    function CategoryCreator(props) {
+      const { t, isZh, categories, disabled, onCreate, onCancel } = props
+      const [name, setName] = useState('')
+      const [color, setColor] = useState(() => nextCategoryColor(categories))
+      const [error, setError] = useState('')
+      const [busy, setBusy] = useState(false)
+      const nameRef = useRef(null)
+      const preview = name.trim()
+
+      useEffect(() => {
+        nameRef.current?.focus()
+      }, [])
+
+      useEffect(() => {
+        const onKeyDown = event => {
+          if (event.key !== 'Escape') return
+          event.preventDefault()
+          event.stopPropagation()
+          if (!busy) onCancel()
+        }
+        window.addEventListener('keydown', onKeyDown, true)
+        return () => window.removeEventListener('keydown', onKeyDown, true)
+      }, [busy, onCancel])
+
+      const submit = async () => {
+        if (busy || disabled) return
+        const trimmed = name.replace(/\s+/g, ' ').trim()
+        if (trimmed === '') {
+          setError(t('请填写分类名称。'))
+          nameRef.current?.focus()
+          return
+        }
+        const lowered = trimmed.toLowerCase()
+        const list = Array.isArray(categories) ? categories : []
+        if (list.some(item => item && typeof item.name === 'string' && item.name.toLowerCase() === lowered)) {
+          setError(t('已有同名分类，请换一个名称。'))
+          nameRef.current?.focus()
+          return
+        }
+        if (['工作', '学习', '生活', '健康', '其他', 'work', 'study', 'life', 'health', 'other'].includes(lowered)) {
+          setError(t('该名称已被内置分类使用，请换一个名称。'))
+          nameRef.current?.focus()
+          return
+        }
+        setBusy(true)
+        setError('')
+        try {
+          await onCreate({ name: trimmed, color })
+        } catch (failure) {
+          setError(t('添加分类失败：{error}', { error: errorDisplay(t, failure, isZh) }))
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      return h('div', { className: 'pc-cat-creator', role: 'group', 'aria-labelledby': 'pc-cat-creator-title' },
+        h('div', { className: 'pc-cat-creator-head' },
+          h('span', { id: 'pc-cat-creator-title', className: 'pc-cat-creator-title' }, t('新建自定义分类')),
+          h('span', { className: 'pc-cat-preview', style: { '--pc-cat': color } },
+            h('span', { className: 'pc-dot' }),
+            h('span', null, preview === '' ? t('预览') : preview))),
+        h('label', { className: 'pc-field' },
+          h('span', { className: 'pc-label' }, t('分类名称')),
+          h('input', {
+            ref: nameRef,
+            className: 'pc-input',
+            type: 'text',
+            value: name,
+            maxLength: 20,
+            placeholder: t('例如：阅读'),
+            disabled: busy || disabled,
+            'aria-invalid': error ? true : undefined,
+            'aria-describedby': error ? 'pc-cat-creator-error' : undefined,
+            onChange: event => { setName(event.target.value); if (error) setError('') },
+            onKeyDown: event => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                void submit()
+              }
+            },
+          })),
+        h('div', { className: 'pc-field' },
+          h('span', { className: 'pc-label' }, t('标志色')),
+          h('div', { className: 'pc-color-row', role: 'group', 'aria-label': t('标志色') },
+            CATEGORY_SWATCHES.map(swatch => h('button', {
+              key: swatch,
+              type: 'button',
+              className: 'pc-color-swatch',
+              style: { '--pc-swatch': swatch },
+              'aria-label': t('使用颜色 {color}', { color: swatch }),
+              'aria-pressed': color === swatch,
+              disabled: busy || disabled,
+              onClick: () => { setColor(swatch); if (error) setError('') },
+            })),
+            h('label', { className: 'pc-color-custom' },
+              h('input', {
+                className: 'pc-color-input',
+                type: 'color',
+                value: color,
+                'aria-label': t('自定义标志色'),
+                disabled: busy || disabled,
+                onChange: event => { setColor(event.target.value); if (error) setError('') },
+              }),
+              h('span', null, color.toUpperCase())))),
+        error ? h('div', {
+          id: 'pc-cat-creator-error',
+          className: 'pc-error-box',
+          role: 'alert',
+        }, h(Icon, { name: 'alert', size: 15 }), h('span', null, error)) : null,
+        h('div', { className: 'pc-cat-creator-foot' },
+          h('button', { type: 'button', className: 'pc-btn pc-btn--sm', disabled: busy, onClick: onCancel }, t('取消')),
+          h('button', {
+            type: 'button',
+            className: 'pc-btn pc-btn--sm pc-btn--primary',
+            disabled: busy || disabled,
+            onClick: () => { void submit() },
+          },
+          busy ? h('span', { className: 'pc-spinner pc-spinner--sm' }) : h(Icon, { name: 'plus', size: 14 }),
+          busy ? t('添加中…') : t('保存分类'))))
+    }
+
     function EventModal(props) {
       const {
-        form, t, localeTag, saving, error, confirmDelete, focusField,
+        form, t, localeTag, isZh, saving, error, confirmDelete, focusField,
+        categories, hasLegacyOther, onCreateCategory,
         onField, onTimePreset, onClose, onSubmit, onRequestDelete, onCancelDelete, onConfirmDelete,
       } = props
       const modalRef = useRef(null)
@@ -945,6 +1151,9 @@ window.__ModuleLoader__.load({
       const startRef = useRef(null)
       const errorRef = useRef(null)
       const keepRef = useRef(null)
+      const addCategoryButtonRef = useRef(null)
+      const [addingCategory, setAddingCategory] = useState(false)
+      const [pendingCategoryFocus, setPendingCategoryFocus] = useState('')
       const editing = form ? form.mode === 'edit' : false
       const fromAI = form ? form.mode === 'create' && Boolean(form.fromAIKey) : false
 
@@ -960,6 +1169,20 @@ window.__ModuleLoader__.load({
         else if (focusField === 'form') errorRef.current?.focus()
       }, [confirmDelete, focusField, error, form])
 
+      useEffect(() => {
+        if (!form) setAddingCategory(false)
+      }, [form])
+
+      useEffect(() => {
+        if (!pendingCategoryFocus) return
+        const modal = modalRef.current
+        const target = modal
+          ? Array.from(modal.querySelectorAll('[data-pc-category]')).find(element => element.getAttribute('data-pc-category') === pendingCategoryFocus)
+          : null
+        if (target && typeof target.focus === 'function') target.focus()
+        setPendingCategoryFocus('')
+      }, [pendingCategoryFocus])
+
       if (!form) return null
 
       const busyLabel = confirmDelete ? t('删除中…') : t('保存中…')
@@ -967,6 +1190,7 @@ window.__ModuleLoader__.load({
       const errorId = error ? 'pc-form-error' : undefined
       const isAllDay = form.start === '00:00' && form.end === '24:00'
       const isWorkHours = form.start === '09:00' && form.end === '17:00'
+      const categoryIds = categoryChoices(categories, form.category, hasLegacyOther === true)
 
       const onModalKeyDown = event => {
         if (event.key !== 'Tab') return
@@ -992,15 +1216,32 @@ window.__ModuleLoader__.load({
 
       const onCategoryKeyDown = (event, index) => {
         let next = null
-        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % CATEGORIES.length
-        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + CATEGORIES.length) % CATEGORIES.length
+        if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % categoryIds.length
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + categoryIds.length) % categoryIds.length
         else if (event.key === 'Home') next = 0
-        else if (event.key === 'End') next = CATEGORIES.length - 1
+        else if (event.key === 'End') next = categoryIds.length - 1
         if (next === null) return
         event.preventDefault()
-        onField('category', CATEGORIES[next])
+        onField('category', categoryIds[next])
         const radios = event.currentTarget.parentElement?.querySelectorAll('[role="radio"]')
         radios?.[next]?.focus()
+      }
+
+      const closeCategoryCreator = () => {
+        setAddingCategory(false)
+        if (typeof window !== 'undefined') {
+          window.requestAnimationFrame(() => {
+            if (addCategoryButtonRef.current) addCategoryButtonRef.current.focus()
+          })
+        }
+      }
+
+      const createCategoryAndSelect = async value => {
+        const category = await onCreateCategory(value)
+        onField('category', category.id)
+        setAddingCategory(false)
+        setPendingCategoryFocus(category.id)
+        return category
       }
 
       return h('div', { className: 'pc-modal-overlay' },
@@ -1100,18 +1341,40 @@ window.__ModuleLoader__.load({
               }, h(Icon, { name: 'clock', size: 14 }), h('span', null, t('工作时间')), h('span', { className: 'pc-quick-range' }, '09:00–17:00')))),
           h('div', { className: 'pc-field' },
             h('span', { className: 'pc-label' }, t('分类')),
-            h('div', { className: 'pc-cat-picker', role: 'radiogroup', 'aria-label': t('分类') },
-              CATEGORIES.map((category, index) => h('button', {
-                key: category,
+            h('div', { className: 'pc-cat-picker' },
+              h('div', { className: 'pc-cat-radios', role: 'radiogroup', 'aria-label': t('分类') },
+                categoryIds.map((category, index) => {
+                  const tone = categoryTone(category, categories)
+                  return h('button', {
+                    key: category,
+                    type: 'button',
+                    role: 'radio',
+                    'data-pc-category': category,
+                    'aria-checked': form.category === category,
+                    tabIndex: form.category === category ? 0 : -1,
+                    className: cx('pc-cat-btn', tone.className),
+                    style: tone.style,
+                    disabled: saving,
+                    onClick: () => onField('category', category),
+                    onKeyDown: event => onCategoryKeyDown(event, index),
+                  }, h('span', { className: 'pc-dot' }), categoryName(category, categories, t))
+                })),
+              h('button', {
+                ref: addCategoryButtonRef,
                 type: 'button',
-                role: 'radio',
-                'aria-checked': form.category === category,
-                tabIndex: form.category === category ? 0 : -1,
-                className: cx('pc-cat-btn', `pc-cat-${category}`),
+                className: 'pc-cat-btn pc-cat-add',
+                'aria-expanded': addingCategory,
                 disabled: saving,
-                onClick: () => onField('category', category),
-                onKeyDown: event => onCategoryKeyDown(event, index),
-              }, h('span', { className: 'pc-dot' }), t(CAT_TEXT[category]))))),
+                onClick: () => setAddingCategory(open => !open),
+              }, h(Icon, { name: 'plus', size: 14 }), t('添加分类'))),
+            addingCategory ? h(CategoryCreator, {
+              t,
+              isZh,
+              categories,
+              disabled: saving,
+              onCreate: createCategoryAndSelect,
+              onCancel: closeCategoryCreator,
+            }) : null),
           h('label', { className: 'pc-field' },
             h('span', { className: 'pc-label' }, t('备注（可选）')),
             h('textarea', {
@@ -1296,6 +1559,7 @@ window.__ModuleLoader__.load({
       const [cleanupOpen, setCleanupOpen] = useState(false)
       const [cleanupBusy, setCleanupBusy] = useState(false)
       const [cleanupError, setCleanupError] = useState('')
+      const [categories, setCategories] = useState([])
 
       const mountedRef = useRef(true)
       const didLoadRef = useRef(false)
@@ -1343,6 +1607,7 @@ window.__ModuleLoader__.load({
           const data = await apiRequest('state', { method: 'GET' })
           if (!mountedRef.current || loadId !== loadSeqRef.current) return
           setEvents(Array.isArray(data.events) ? data.events : [])
+          setCategories(Array.isArray(data.categories) ? data.categories : [])
           setLoaded(true)
           didLoadRef.current = true
           setLoadError('')
@@ -1924,15 +2189,32 @@ window.__ModuleLoader__.load({
         }
       }
 
+      async function createCategory(input) {
+        const data = await apiRequest('action', {
+          method: 'POST',
+          body: JSON.stringify({ action: 'createCategory', category: input }),
+        })
+        const category = data && data.category
+        if (!category || typeof category.id !== 'string') throw new Error('创建分类响应无效')
+        setCategories(previous => previous.some(item => item.id === category.id) ? previous : [...previous, category])
+        showToast(t('已添加分类“{name}”', { name: category.name }))
+        return category
+      }
+
       function renderModal() {
         return h(EventModal, {
           form,
           t,
           localeTag,
+          isZh,
           saving,
           error: formError,
           confirmDelete,
           focusField,
+          categories,
+          hasLegacyOther: Boolean(form && form.mode === 'edit'
+            && events.some(item => item.id === form.id && item.category === 'other')),
+          onCreateCategory: createCategory,
           onField: updateField,
           onTimePreset: applyTimePreset,
           onClose: closeForm,
@@ -1994,16 +2276,20 @@ window.__ModuleLoader__.load({
                   ? h('span', { className: 'pc-month-count', 'aria-hidden': true }, String(dayEvents.length))
                   : null),
               shown.length > 0 ? h('div', { className: 'pc-month-events' },
-                shown.map(event => h('button', {
-                  key: event.id,
-                  type: 'button',
-                  className: cx('pc-month-event', `pc-cat-${event.category || 'other'}`),
-                  title: `${event.start}–${event.end} ${event.title}`,
-                  'aria-label': `${event.title}，${formatShortDate(event.date, localeTag)} ${event.start}–${event.end}`,
-                  onClick: clickEvent => { clickEvent.stopPropagation(); openEditEvent(event) },
-                },
-                h('span', { className: 'pc-month-event-time' }, `${event.start}–${event.end}`),
-                h('span', { className: 'pc-month-event-title' }, event.title)))) : null,
+                shown.map(event => {
+                  const tone = categoryTone(event.category, categories)
+                  return h('button', {
+                    key: event.id,
+                    type: 'button',
+                    className: cx('pc-month-event', tone.className),
+                    style: tone.style,
+                    title: `${event.start}–${event.end} ${event.title}`,
+                    'aria-label': `${event.title}，${formatShortDate(event.date, localeTag)} ${event.start}–${event.end}`,
+                    onClick: clickEvent => { clickEvent.stopPropagation(); openEditEvent(event) },
+                  },
+                  h('span', { className: 'pc-month-event-time' }, `${event.start}–${event.end}`),
+                  h('span', { className: 'pc-month-event-title' }, event.title))
+                })) : null,
               more > 0 ? h('button', {
                 type: 'button',
                 className: 'pc-month-more',
@@ -2019,10 +2305,16 @@ window.__ModuleLoader__.load({
       function renderCalendar() {
         const showInitialOverlay = loading && !loaded
         const showErrorOverlay = loaded && loadError !== '' && events.length === 0
+        const legendIds = BASE_CATEGORIES.concat(categories.map(item => item && item.id).filter(Boolean))
+        const legendKnown = new Set(legendIds)
+        if (events.some(event => !legendKnown.has(event.category))) legendIds.push('other')
         const meta = h('div', { className: 'pc-cal-meta' },
           h('div', { className: 'pc-legend' },
-            CATEGORIES.map(category => h('span', { key: category, className: cx('pc-legend-item', `pc-cat-${category}`) },
-              h('span', { className: 'pc-dot' }), t(CAT_TEXT[category])))),
+            legendIds.map(category => {
+              const tone = categoryTone(category, categories)
+              return h('span', { key: category, className: cx('pc-legend-item', tone.className), style: tone.style },
+                h('span', { className: 'pc-dot' }), categoryName(category, categories, t))
+            })),
           h('div', { className: 'pc-cal-tools' },
             h('span', { className: 'pc-cal-hint' }, view === 'month'
               ? t('月视图 · 点击日期查看当天安排')
@@ -2103,18 +2395,19 @@ window.__ModuleLoader__.load({
             const hasNotes = eventNotes !== ''
             const showNotes = hasNotes && height >= 30
             const compact = height < 38 || (hasNotes && height < 66)
+            const tone = categoryTone(event.category, categories)
             return h('button', {
               key: event.id,
               type: 'button',
               className: cx(
                 'pc-event',
-                `pc-cat-${event.category || 'other'}`,
+                tone.className,
                 compact && 'pc-event--tiny',
                 showNotes && 'pc-event--with-notes',
                 showNotes && height < 100 && 'pc-event--short-title',
                 showNotes && height >= 120 && 'pc-event--long-notes',
               ),
-              style: { top: `${top}px`, left, width, height: `${height}px` },
+              style: { ...tone.style, top: `${top}px`, left, width, height: `${height}px` },
               title: `${event.start}–${event.end} ${event.title}${hasNotes ? ` · ${eventNotes}` : ''}`,
               'aria-label': `${event.title}，${formatShortDate(event.date, localeTag)} ${event.start}–${event.end}${hasNotes ? `，${eventNotes}` : ''}`,
               onClick: () => openEditEvent(event),
@@ -2236,10 +2529,12 @@ window.__ModuleLoader__.load({
                   onClick: () => setWarningsExpanded(expanded => !expanded),
                 }, warningsExpanded ? t('收起提示') : t('还有 {count} 条提示', { count: warningItems.length - 3 })) : null) : null,
               proposals.length > 0 ? h('div', { className: 'pc-proposals' },
-                proposals.map(proposal => h('div', {
-                  key: proposal._key,
-                  className: cx('pc-proposal', !proposal._selected && 'pc-proposal--off'),
-                },
+                proposals.map(proposal => {
+                  const tone = categoryTone(proposal.category, categories)
+                  return h('div', {
+                    key: proposal._key,
+                    className: cx('pc-proposal', !proposal._selected && 'pc-proposal--off'),
+                  },
                 h('label', { className: 'pc-check' },
                   h('input', {
                     type: 'checkbox',
@@ -2253,8 +2548,8 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'pc-proposal-title' }, proposal.title),
                   h('div', { className: 'pc-proposal-meta' },
                     h('span', null, `${formatShortDate(proposal.date, localeTag)} · ${proposal.start}–${proposal.end}`),
-                    h('span', { className: cx('pc-pill', `pc-cat-${proposal.category || 'other'}`) },
-                      h('span', { className: 'pc-dot' }), t(CAT_TEXT[proposal.category] || CAT_TEXT.other))),
+                    h('span', { className: cx('pc-pill', tone.className), style: tone.style },
+                      h('span', { className: 'pc-dot' }), categoryName(proposal.category, categories, t))),
                   proposal.duplicate ? h('div', { className: 'pc-duplicate' },
                     h(Icon, { name: 'check', size: 12 }),
                     h('span', null, t('已有相同日程，添加时会跳过'))) : null,
@@ -2287,7 +2582,8 @@ window.__ModuleLoader__.load({
                     title: t('移除'),
                     'aria-label': t('移除建议：{title}', { title: proposal.title }),
                     onClick: () => removeProposal(proposal._key),
-                  }, h(Icon, { name: 'close', size: 14 })))))) : null,
+                  }, h(Icon, { name: 'close', size: 14 }))))
+                })) : null,
               planError ? h('div', { className: 'pc-error-box', role: 'alert' },
                 h(Icon, { name: 'alert', size: 15 }), h('span', null, planError)) : null,
               h('div', { className: 'pc-plan-footer' },
@@ -2329,20 +2625,25 @@ window.__ModuleLoader__.load({
                     className: 'pc-btn pc-btn--sm',
                     onClick: () => openCreateForDate(anchorDate),
                   }, h(Icon, { name: 'plus', size: 14 }), t('为这一天添加日程')))
-              : agendaEvents.map(event => h('button', {
-                  key: event.id,
-                  type: 'button',
-                  className: cx('pc-agenda-item', `pc-cat-${event.category || 'other'}`),
-                  onClick: () => openEditEvent(event),
-                },
-                h('span', { className: 'pc-agenda-copy' },
-                  h('span', { className: 'pc-agenda-title' }, event.title),
-                  h('span', { className: 'pc-agenda-meta' },
-                    h('span', null, `${event.start} – ${event.end}`),
-                    h('span', { className: 'pc-pill' },
-                      h('span', { className: 'pc-dot' }), t(CAT_TEXT[event.category] || CAT_TEXT.other))),
-                  event.notes ? h('span', { className: 'pc-agenda-notes' }, event.notes) : null),
-                h(Icon, { name: 'right', size: 15, className: 'pc-agenda-chevron' })))))
+              : agendaEvents.map(event => {
+                  const tone = categoryTone(event.category, categories)
+                  return h('button', {
+                    key: event.id,
+                    type: 'button',
+                    className: cx('pc-agenda-item', tone.className),
+                    style: tone.style,
+                    onClick: () => openEditEvent(event),
+                  },
+                  h('span', { className: 'pc-agenda-copy' },
+                    h('span', { className: 'pc-agenda-title' }, event.title),
+                    h('span', { className: 'pc-agenda-meta' },
+                      h('span', null, `${event.start} – ${event.end}`),
+                      h('span', { className: 'pc-pill' },
+                        h('span', { className: 'pc-dot' }), categoryName(event.category, categories, t))),
+                    event.notes ? h('span', { className: 'pc-agenda-notes' }, event.notes) : null),
+                  h(Icon, { name: 'right', size: 15, className: 'pc-agenda-chevron' }))
+                })
+            ))
       }
 
       const navStep = view === 'week' ? 7 : 1

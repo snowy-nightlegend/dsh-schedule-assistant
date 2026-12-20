@@ -8,6 +8,8 @@ import {
   CalendarError,
   CalendarStore,
   MAX_AI_TEXT_LENGTH,
+  MAX_CATEGORY_NAME_LENGTH,
+  MAX_CUSTOM_CATEGORIES,
   addDaysKey,
   buildAiPrompt,
   defaultCalendarFile,
@@ -15,6 +17,7 @@ import {
   findConflicts,
   isValidDateKey,
   normalizeCategoryLoose,
+  normalizeCategoryInput,
   normalizeDateLoose,
   normalizeEventInput,
   normalizeTimeLoose,
@@ -121,6 +124,49 @@ test('normalizeEventInput validates and normalizes events', () => {
   ]) {
     assert.throws(() => normalizeEventInput(bad), error => error instanceof CalendarError && error.code === 'VALIDATION')
   }
+})
+
+test('normalizeCategoryInput validates custom category names and hex colors', () => {
+  assert.deepEqual(
+    normalizeCategoryInput({ name: '  读书   计划 ', color: '#AbC' }),
+    { name: '读书 计划', color: '#aabbcc' },
+  )
+  assert.equal(normalizeCategoryInput({ name: 'Reading', color: ' #8E4EC6 ' }).color, '#8e4ec6')
+  for (const bad of [
+    null,
+    {},
+    { name: '   ', color: '#112233' },
+    { name: 'x'.repeat(MAX_CATEGORY_NAME_LENGTH + 1), color: '#112233' },
+    { name: '工作', color: '#112233' },
+    { name: 'WORK', color: '#112233' },
+    { name: 'Other', color: '#112233' },
+    { name: '阅读', color: 'red' },
+    { name: '阅读', color: '#12345' },
+  ]) {
+    assert.throws(
+      () => normalizeCategoryInput(bad),
+      error => error instanceof CalendarError && error.code === 'VALIDATION',
+      JSON.stringify(bad),
+    )
+  }
+  assert.throws(
+    () => normalizeCategoryInput(
+      { name: '阅读', color: '#112233' },
+      [{ id: 'cat_1', name: '阅读', color: '#000000' }],
+    ),
+    error => error instanceof CalendarError && error.code === 'VALIDATION',
+  )
+})
+
+test('custom category ids are accepted by event validation only when the category exists', () => {
+  const categories = [{ id: 'cat_read', name: '阅读', color: '#8e4ec6' }]
+  assert.equal(normalizeEventInput(event({ category: 'cat_read' }), categories).category, 'cat_read')
+  assert.equal(normalizeEventInput(event({ category: 'cat_missing' }), categories).category, 'other')
+  assert.equal(normalizeEventInput(event({ category: 'cat_read' })).category, 'other')
+  assert.equal(normalizeCategoryLoose('阅读', categories), 'cat_read')
+  assert.equal(normalizeCategoryLoose('CAT_READ', categories), 'cat_read')
+  assert.equal(normalizeCategoryLoose('cat_read', categories), 'cat_read')
+  assert.equal(normalizeCategoryLoose('运动', categories), 'health')
 })
 
 test('all-day and workday quick time presets are valid full-day events', () => {
@@ -241,6 +287,99 @@ test('store removeBefore deletes only dates strictly before the cutoff in one at
     await writeFile(join(dir, 'events.json'), '{broken', 'utf8')
     await assert.rejects(store.removeBefore('2026-12-01'), error => error.code === 'DATA_CORRUPT')
     assert.equal(await readFile(join(dir, 'events.json'), 'utf8'), '{broken')
+  })
+})
+
+test('store persists custom categories and lets events reference them across reloads', async () => {
+  let categorySequence = 0
+  await withStore(async (store, dir) => {
+    const category = await store.createCategory({ name: '阅读', color: '#8E4EC6' })
+    assert.equal(category.id, 'cat_test_1')
+    assert.equal(category.name, '阅读')
+    assert.equal(category.color, '#8e4ec6')
+    assert.equal(category.createdAt, NOW.toISOString())
+
+    const created = await store.create(event({ category: category.id }))
+    assert.equal(created.category, 'cat_test_1')
+    const file = join(dir, 'events.json')
+    const raw = JSON.parse(await readFile(file, 'utf8'))
+    assert.equal(raw.version, 1)
+    assert.equal(raw.categories.length, 1)
+    assert.equal(raw.categories[0].name, '阅读')
+    assert.equal(raw.events[0].category, 'cat_test_1')
+
+    const reloaded = new CalendarStore(file)
+    const snapshot = await reloaded.snapshot()
+    assert.equal(snapshot.categories[0].id, 'cat_test_1')
+    assert.equal(snapshot.events[0].category, 'cat_test_1')
+    assert.deepEqual(await reloaded.listCategories(), snapshot.categories)
+    await reloaded.update(snapshot.events[0].id, { category: 'study' })
+    assert.equal((await reloaded.snapshot()).events[0].category, 'study')
+    await reloaded.update(snapshot.events[0].id, { category: 'cat_test_1' })
+    assert.equal((await reloaded.snapshot()).events[0].category, 'cat_test_1')
+    await reloaded.createMany([event({ title: '批量阅读', category: 'cat_test_1' })])
+    assert.equal((await reloaded.snapshot()).events.find(item => item.title === '批量阅读').category, 'cat_test_1')
+    const unknown = await reloaded.create(event({ title: '未知分类', category: 'cat_missing' }))
+    assert.equal(unknown.category, 'other')
+
+    await assert.rejects(store.createCategory({ name: '阅读', color: '#123456' }), error => error.code === 'VALIDATION')
+    await assert.rejects(store.createCategory({ name: '新分类', color: 'not-a-color' }), error => error.code === 'VALIDATION')
+  }, { categoryIdFactory: () => `cat_test_${++categorySequence}` })
+})
+
+test('v1.0.2 handles old files without categories and refuses corrupt category data untouched', async () => {
+  await withStore(async (store, dir) => {
+    const file = join(dir, 'events.json')
+    await writeFile(file, JSON.stringify({ version: 1, events: [event()] }), 'utf8')
+    const snapshot = await store.snapshot()
+    assert.deepEqual(snapshot.categories, [])
+    assert.equal(snapshot.events.length, 1)
+    const created = await store.createCategory({ name: '阅读', color: '#8e4ec6' })
+    assert.equal(created.name, '阅读')
+    assert.equal(JSON.parse(await readFile(file, 'utf8')).events.length, 1)
+
+    await writeFile(file, JSON.stringify({
+      version: 1,
+      categories: [{ id: 'cat_bad', name: '阅读', color: 'red' }],
+      events: [],
+    }), 'utf8')
+    const bad = await readFile(file, 'utf8')
+    await assert.rejects(store.snapshot(), error => error.code === 'DATA_CORRUPT')
+    await assert.rejects(store.createCategory({ name: 'x', color: '#112233' }), error => error.code === 'DATA_CORRUPT')
+    assert.equal(await readFile(file, 'utf8'), bad)
+
+    await writeFile(file, JSON.stringify({ version: 1, categories: 'nope', events: [] }), 'utf8')
+    await assert.rejects(store.snapshot(), error => error.code === 'DATA_CORRUPT')
+  })
+})
+
+test('concurrent category creation with the same name admits one category only', async () => {
+  await withStore(async store => {
+    const results = await Promise.allSettled([
+      store.createCategory({ name: '阅读', color: '#8e4ec6' }),
+      store.createCategory({ name: '阅读', color: '#0091ff' }),
+    ])
+    assert.equal(results.filter(item => item.status === 'fulfilled').length, 1)
+    const rejected = results.find(item => item.status === 'rejected')
+    assert.equal(rejected.reason.code, 'VALIDATION')
+    assert.equal((await store.listCategories()).length, 1)
+  })
+})
+
+test('custom category count is capped', async () => {
+  await withStore(async (store, dir) => {
+    const categories = Array.from({ length: MAX_CUSTOM_CATEGORIES }, (_, index) => ({
+      id: `cat_limit_${index}`,
+      name: `分类${index}`,
+      color: '#8e4ec6',
+      createdAt: NOW.toISOString(),
+    }))
+    await writeFile(join(dir, 'events.json'), JSON.stringify({ version: 1, categories, events: [] }), 'utf8')
+    assert.equal((await store.listCategories()).length, MAX_CUSTOM_CATEGORIES)
+    await assert.rejects(
+      store.createCategory({ name: '再一个', color: '#8e4ec6' }),
+      error => error.code === 'VALIDATION',
+    )
   })
 })
 
@@ -386,6 +525,47 @@ test('buildAiPrompt includes today, reference date, date table, existing events 
   assert.match(prompt.user, /2026-12-16 19:00-20:00 \[health\] 健身/)
   assert.match(prompt.user, /UTC\+08:00/)
   assert.match(prompt.user, /明天上午9点评审/)
+})
+
+test('custom categories flow through the AI prompt, parser and aiPlan service', async () => {
+  await withStore(async store => {
+    const category = await store.createCategory({ name: '阅读', color: '#8e4ec6' })
+    await store.create(event({ title: '看书', category: category.id }))
+    const categories = await store.listCategories()
+    const prompt = buildAiPrompt({
+      text: '明天早上读书',
+      today: '2026-12-15',
+      referenceDate: '2026-12-16',
+      events: await store.list(),
+      categories,
+    })
+    assert.match(prompt.system, new RegExp(category.id))
+    assert.match(prompt.system, /阅读/)
+    assert.match(prompt.user, /\[阅读\] 看书/)
+
+    const parsed = parseAiPlanReply(JSON.stringify({
+      summary: '晨读',
+      events: [{ title: '晨读', date: '2026-12-16', start: '08:00', end: '09:00', category: '阅读', notes: '' }],
+      warnings: [],
+    }), categories)
+    assert.equal(parsed.events[0].category, category.id)
+
+    const llm = fakeLlm(jsonReply({
+      summary: '晨读安排',
+      events: [{ title: '晨读', date: '2026-12-16', start: '08:00', end: '09:00', category: '阅读', notes: '' }],
+      warnings: [],
+    }))
+    const service = new CalendarService(store, {
+      getLlm: () => llm,
+      getDefaultModel: () => ({ currentSelection: () => ({ provider: 'fake', model: 'fake-1' }) }),
+      now: () => NOW,
+    })
+    const plan = await service.aiPlan({ text: '明早八点晨读', today: '2026-12-15', referenceDate: '2026-12-16' })
+    assert.equal(plan.events[0].category, category.id)
+    assert.match(llm.calls[0].options.system, /阅读/)
+    const listed = await service.list()
+    assert.equal(listed.categories[0].id, category.id)
+  })
 })
 
 function jsonReply(value) {
@@ -646,6 +826,7 @@ test('agent tools use the shared service and return structured failures', async 
       'calendar_delete',
       'calendar_ai_plan',
       'calendar_apply_plan',
+      'calendar_create_category',
     ])
     for (const tool of tools) {
       assert.equal(typeof tool.execute, 'function')
@@ -684,6 +865,68 @@ test('agent tools use the shared service and return structured failures', async 
     assert.equal(applied.count, 1)
     assert.equal(applied.skipped, 1)
     assert.equal(applied.added[0].source, 'ai')
+  })
+})
+
+test('HTTP category creation flows into state, events and agent tools', async () => {
+  await withStore(async store => {
+    const service = new CalendarService(store, { now: () => NOW })
+    const [stateRoute, actionRoute] = makeRoutes(service)
+    const postAction = body => {
+      const res = fakeResponse()
+      return actionRoute.handler(
+        fakeRequest('POST', '/api/personal-calendar/action', JSON.stringify(body), { 'content-type': 'application/json' }),
+        res,
+      ).then(() => res)
+    }
+
+    let res = fakeResponse()
+    await stateRoute.handler(fakeRequest('GET', '/api/personal-calendar/state'), res)
+    assert.deepEqual(JSON.parse(res.body).categories, [])
+
+    res = await postAction({ action: 'createCategory', category: { name: '阅读', color: '#8E4EC6' } })
+    assert.equal(res.status, 200)
+    const category = JSON.parse(res.body).category
+    assert.equal(category.name, '阅读')
+    assert.equal(category.color, '#8e4ec6')
+
+    res = await postAction({ action: 'createCategory', category: { name: '阅读', color: '#000000' } })
+    assert.equal(res.status, 400)
+    assert.equal(JSON.parse(res.body).code, 'VALIDATION')
+
+    res = fakeResponse()
+    await stateRoute.handler(fakeRequest('GET', '/api/personal-calendar/state'), res)
+    assert.equal(JSON.parse(res.body).categories[0].id, category.id)
+
+    res = await postAction({ action: 'create', event: event({ category: category.id }) })
+    assert.equal(JSON.parse(res.body).event.category, category.id)
+
+    const tools = makeTools(service)
+    const createCategoryTool = tools.find(tool => tool.name === 'calendar_create_category')
+    assert.ok(createCategoryTool)
+    const another = await createCategoryTool.execute({ name: '运动', color: '#12A594' })
+    assert.equal(another.ok, true)
+    assert.equal(another.category.name, '运动')
+
+    const listTool = tools.find(tool => tool.name === 'calendar_list')
+    const listed = await listTool.execute({})
+    assert.equal(listed.categories.length, 2)
+    assert.equal(listed.events[0].category, category.id)
+
+    const createTool = tools.find(tool => tool.name === 'calendar_create')
+    const created = await createTool.execute({
+      title: '晚间跑步',
+      date: '2026-12-17',
+      start: '19:00',
+      end: '20:00',
+      category: another.category.id,
+    })
+    assert.equal(created.ok, true)
+    assert.equal(created.event.category, another.category.id)
+
+    const invalidCategory = await createCategoryTool.execute({ name: '工作', color: '#12A594' })
+    assert.equal(invalidCategory.ok, false)
+    assert.equal(invalidCategory.code, 'VALIDATION')
   })
 })
 

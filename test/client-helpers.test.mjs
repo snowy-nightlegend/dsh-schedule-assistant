@@ -36,6 +36,30 @@ vm.runInContext(
 )
 const { startOfMonthKey, endOfMonthKey, monthGridKeys, addMonthsToKey, dateKeyFromJumpFields, oneMonthBefore } = sandbox.api
 
+function readConst(name) {
+  const match = source.match(new RegExp(`^    const ${name} = .*$`, 'm'))
+  assert.ok(match, `missing client const ${name}`)
+  return match[0]
+}
+
+const categorySandbox = {}
+vm.createContext(categorySandbox)
+vm.runInContext(
+  [
+    readConst('BASE_CATEGORIES'),
+    readConst('CAT_TEXT'),
+    readConst('CATEGORY_SWATCHES'),
+    readFunction('getCustomCategory'),
+    readFunction('categoryName'),
+    readFunction('categoryTone'),
+    readFunction('categoryChoices'),
+    readFunction('nextCategoryColor'),
+    'this.categoryApi = { BASE_CATEGORIES, CAT_TEXT, CATEGORY_SWATCHES, categoryName, categoryTone, categoryChoices, nextCategoryColor }',
+  ].join('\n'),
+  categorySandbox,
+)
+const { CATEGORY_SWATCHES, categoryName, categoryTone, categoryChoices, nextCategoryColor } = categorySandbox.categoryApi
+
 test('client date-jump validation accepts real dates, normalizes zero padding and rejects impossible dates', () => {
   assert.equal(dateKeyFromJumpFields('2026', '12', '1'), '2026-12-01')
   assert.equal(dateKeyFromJumpFields('2024', '02', '29'), '2024-02-29')
@@ -90,4 +114,30 @@ test('month view helpers build complete Monday-first calendar grids and clamp mo
   assert.equal(farFuture.length, 35)
   assert.equal(farFuture[0], '9999-11-29')
   assert.equal(farFuture[farFuture.length - 1], '10000-01-02')
+})
+
+test('category helpers replace legacy other with custom choices, labels and colors', () => {
+  const cats = [
+    { id: 'cat_read', name: '阅读', color: '#8e4ec6' },
+    { id: 'cat_run', name: '跑步', color: '#12a594' },
+  ]
+  assert.deepEqual([...categoryChoices([], 'work', false)], ['work', 'study', 'life', 'health'])
+  assert.deepEqual([...categoryChoices(cats, 'work', false)], ['work', 'study', 'life', 'health', 'cat_read', 'cat_run'])
+  assert.equal(categoryChoices([], 'work', false).includes('other'), false)
+  assert.equal(categoryChoices([], 'other', false).includes('other'), true)
+  assert.equal(categoryChoices(cats, 'work', true).includes('other'), true)
+  assert.equal(categoryChoices(cats, 'cat_read', false).filter(id => id === 'cat_read').length, 1)
+
+  assert.equal(categoryTone('cat_read', cats).style['--pc-cat'], '#8e4ec6')
+  assert.equal(categoryTone('work', cats).className, 'pc-cat-work')
+  assert.equal(categoryTone('unknown', cats).className, 'pc-cat-other')
+
+  const t = key => `zh:${key}`
+  assert.equal(categoryName('cat_read', cats, t), '阅读')
+  assert.equal(categoryName('life', cats, t), 'zh:生活')
+  assert.equal(categoryName('unknown', cats, t), 'zh:其他')
+
+  assert.equal(nextCategoryColor([]), CATEGORY_SWATCHES[0])
+  assert.equal(nextCategoryColor([{ color: CATEGORY_SWATCHES[0] }, { color: CATEGORY_SWATCHES[1] }]), CATEGORY_SWATCHES[2])
+  assert.equal(nextCategoryColor(CATEGORY_SWATCHES.map(color => ({ color }))), CATEGORY_SWATCHES[0])
 })

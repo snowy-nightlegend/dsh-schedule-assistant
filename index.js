@@ -86,9 +86,20 @@ export class CalendarService {
     if (from !== undefined && !isValidDateKey(from)) throw new CalendarError('VALIDATION', 'from 日期格式应为 YYYY-MM-DD。')
     if (to !== undefined && !isValidDateKey(to)) throw new CalendarError('VALIDATION', 'to 日期格式应为 YYYY-MM-DD。')
     if (from !== undefined && to !== undefined && from > to) throw new CalendarError('VALIDATION', 'from 不能晚于 to。')
-    const events = (await this.store.list()).filter(event =>
+    const snapshot = await this.store.snapshot()
+    const events = snapshot.events.filter(event =>
       (from === undefined || event.date >= from) && (to === undefined || event.date <= to))
-    return { events, count: events.length }
+    return { events, count: events.length, categories: snapshot.categories }
+  }
+
+  async listCategories() {
+    const snapshot = await this.store.snapshot()
+    return { categories: snapshot.categories }
+  }
+
+  async createCategory(input) {
+    const category = await this.store.createCategory(input)
+    return { category }
   }
 
   async create(input, source = 'manual') {
@@ -148,8 +159,10 @@ export class CalendarService {
       ? request.timezone.trim().slice(0, 80)
       : undefined
     const offsetMinutes = Number.isFinite(request.offsetMinutes) ? Number(request.offsetMinutes) : undefined
-    const existing = await this.store.list()
-    const prompt = buildAiPrompt({ text, today, referenceDate, nowText, timezone, offsetMinutes, events: existing })
+    const snapshot = await this.store.snapshot()
+    const existing = snapshot.events
+    const categories = snapshot.categories
+    const prompt = buildAiPrompt({ text, today, referenceDate, nowText, timezone, offsetMinutes, events: existing, categories })
     const model = await resolveModel(llm, this.getDefaultModel())
     const controller = new AbortController()
     let timedOut = false
@@ -200,7 +213,7 @@ export class CalendarService {
       if (reply.trim() === '') {
         throw new CalendarError('AI_EMPTY', 'AI 没有返回内容，请稍后重试。', 502)
       }
-      const plan = parseAiPlanReply(reply)
+      const plan = parseAiPlanReply(reply, categories)
       if (plan.events.length === 0) {
         const hint = plan.warnings.length > 0 ? ` ${plan.warnings.slice(0, 3).join(' ')}` : ''
         throw new CalendarError('AI_NO_EVENTS', `AI 未能生成有效的日程。请补充明确的日期和起止时间后重试。${hint}`, 422)
@@ -266,6 +279,9 @@ export class CalendarService {
     if (action === 'cleanupOld') return await this.cleanupOld(body.today)
     if (action === 'createMany') return await this.createMany(body.events, 'ai')
     if (action === 'aiPlan') return await this.aiPlan(body)
+    if (action === 'createCategory') {
+      return await this.createCategory(body.category ?? { name: body.name, color: body.color })
+    }
     throw new CalendarError('VALIDATION', `不支持的 action：${String(action)}`)
   }
 }
@@ -351,7 +367,7 @@ export function makeRoutes(service) {
   ]
 }
 
-const CATEGORY_ENUM = ['work', 'study', 'life', 'health', 'other']
+const CATEGORY_DESCRIPTION = '分类 id：内置 work 工作、study 学习、life 生活、health 健康、other 其他；也可传 calendar_list 返回的 categories 中自定义分类的 id。'
 
 function schema(properties, required = []) {
   return {
@@ -368,7 +384,7 @@ function eventProperties() {
     date: { type: 'string', description: '日期，格式 YYYY-MM-DD。' },
     start: { type: 'string', description: '开始时间，24 小时制 HH:MM，必须早于结束时间。' },
     end: { type: 'string', description: '结束时间，24 小时制 HH:MM；整日结束时可用 24:00。' },
-    category: { type: 'string', enum: CATEGORY_ENUM, description: '分类：work 工作、study 学习、life 生活、health 健康、other 其他。' },
+    category: { type: 'string', description: CATEGORY_DESCRIPTION },
     notes: { type: 'string', description: '可选的备注，最多 1000 个字符。' },
   }
 }
@@ -413,7 +429,7 @@ export function makeTools(service) {
   return [
     makeTool({
       name: 'calendar_list',
-      description: '列出个人日程（可按日期范围过滤）。日期使用 YYYY-MM-DD；不传 from/to 时返回全部日程。结果包含事件 id、标题、日期、开始/结束时间、分类和备注。',
+      description: '列出个人日程（可按日期范围过滤）。日期使用 YYYY-MM-DD；不传 from/to 时返回全部日程。结果包含 events（事件 id、标题、日期、开始/结束时间、分类和备注）以及 categories（自定义分类的 id、名称和标志色）。',
       parameters: schema({
         from: { type: 'string', description: '可选，起始日期（含），YYYY-MM-DD。' },
         to: { type: 'string', description: '可选，结束日期（含），YYYY-MM-DD。' },
@@ -435,7 +451,7 @@ export function makeTools(service) {
         date: { type: 'string', description: '新的日期，YYYY-MM-DD。' },
         start: { type: 'string', description: '新的开始时间 HH:MM。' },
         end: { type: 'string', description: '新的结束时间 HH:MM，可用 24:00。' },
-        category: { type: 'string', enum: CATEGORY_ENUM, description: '新的分类。' },
+        category: { type: 'string', description: `新的${CATEGORY_DESCRIPTION}` },
         notes: { type: 'string', description: '新的备注；传空字符串可清空。' },
       }, ['id']),
       run: async args => ({ ok: true, ...(await service.update(args.id, patchFromArgs(args))) }),
@@ -488,6 +504,15 @@ export function makeTools(service) {
         }
         return { ok: true, ...(await service.createMany(args.events, 'ai')) }
       },
+    }),
+    makeTool({
+      name: 'calendar_create_category',
+      description: '创建并保存一个个人自定义日程分类，可自定义分类名称与标志色。返回新分类的 id；之后可在 calendar_create / calendar_update 的 category 字段中使用该 id。',
+      parameters: schema({
+        name: { type: 'string', description: '分类名称，1–20 个字符，不能与已有分类重名。' },
+        color: { type: 'string', description: '标志色，格式 #RRGGBB（也接受 #RGB），例如 #8E4EC6。' },
+      }, ['name', 'color']),
+      run: async args => ({ ok: true, ...(await service.createCategory({ name: args.name, color: args.color })) }),
     }),
   ]
 }

@@ -9,6 +9,9 @@ export const MAX_NOTES_LENGTH = 1000
 export const MAX_AI_TEXT_LENGTH = 4000
 export const MAX_PLAN_EVENTS = 40
 export const MAX_BATCH_EVENTS = 60
+export const MAX_CATEGORY_NAME_LENGTH = 20
+export const MAX_CUSTOM_CATEGORIES = 50
+const RESERVED_CATEGORY_NAMES = ['工作', '学习', '生活', '健康', '其他', 'work', 'study', 'life', 'health', 'other']
 export const WEEKDAY_NAMES_ZH = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
 export const WEEKDAY_NAMES_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
@@ -163,8 +166,16 @@ export function normalizeTimeLoose(value) {
   return minutesToTime(hours * 60 + minutes)
 }
 
-export function normalizeCategoryLoose(value) {
+export function normalizeCategoryLoose(value, categories = []) {
   const raw = typeof value === 'string' ? value.trim().toLowerCase() : ''
+  if (raw === '') return 'other'
+  for (const category of Array.isArray(categories) ? categories : []) {
+    if (!isRecord(category)) continue
+    const id = typeof category.id === 'string' ? category.id : ''
+    const name = typeof category.name === 'string' ? category.name : ''
+    if (id === '') continue
+    if (id.toLowerCase() === raw || name.trim().toLowerCase() === raw) return id
+  }
   if (CATEGORIES.includes(raw)) return raw
   if (/工作|work|office|business/.test(raw)) return 'work'
   if (/学习|study|learn|read|course/.test(raw)) return 'study'
@@ -173,7 +184,38 @@ export function normalizeCategoryLoose(value) {
   return 'other'
 }
 
-export function normalizeEventInput(input) {
+/** Validate the editable fields of a user-defined category. */
+export function normalizeCategoryInput(input, existing = []) {
+  if (!isRecord(input)) fail('VALIDATION', '分类数据格式不正确。')
+  const name = typeof input.name === 'string' ? input.name.replace(/\s+/g, ' ').trim() : ''
+  if (name === '') fail('VALIDATION', '请填写分类名称。')
+  if (name.length > MAX_CATEGORY_NAME_LENGTH) {
+    fail('VALIDATION', `分类名称不能超过 ${MAX_CATEGORY_NAME_LENGTH} 个字符。`)
+  }
+  if (/[\u0000-\u001f\u007f]/.test(name)) fail('VALIDATION', '分类名称不能包含控制字符。')
+  const lowered = name.toLowerCase()
+  if (RESERVED_CATEGORY_NAMES.includes(lowered)) {
+    fail('VALIDATION', `“${name}”是内置分类名称，请换一个名称。`)
+  }
+  const list = Array.isArray(existing) ? existing : []
+  if (list.some(category => isRecord(category) && typeof category.name === 'string' && category.name.toLowerCase() === lowered)) {
+    fail('VALIDATION', `已存在同名分类“${name}”，请换一个名称。`)
+  }
+  let color = typeof input.color === 'string' ? input.color.trim().toLowerCase() : ''
+  if (/^#[0-9a-f]{3}$/.test(color)) {
+    color = `#${color.slice(1).split('').map(character => character + character).join('')}`
+  }
+  if (!/^#[0-9a-f]{6}$/.test(color)) fail('VALIDATION', '标志色应为 #RRGGBB 格式的颜色值。')
+  return { name, color }
+}
+
+function isKnownCategory(value, categories) {
+  if (CATEGORIES.includes(value)) return true
+  return Array.isArray(categories)
+    && categories.some(category => isRecord(category) && category.id === value)
+}
+
+export function normalizeEventInput(input, categories = []) {
   if (!isRecord(input)) fail('VALIDATION', '日程数据格式不正确。')
   if (typeof input.title !== 'string') fail('VALIDATION', '请填写日程标题。')
   const title = input.title.trim()
@@ -195,7 +237,7 @@ export function normalizeEventInput(input) {
     notes = input.notes.trim()
     if (notes.length > MAX_NOTES_LENGTH) fail('VALIDATION', `备注不能超过 ${MAX_NOTES_LENGTH} 个字符。`)
   }
-  const category = typeof input.category === 'string' && CATEGORIES.includes(input.category)
+  const category = typeof input.category === 'string' && isKnownCategory(input.category, categories)
     ? input.category
     : 'other'
   return {
@@ -244,11 +286,33 @@ function sortEvents(events) {
     || left.title.localeCompare(right.title))
 }
 
-function normalizeStoredEvent(raw, fallbackNow) {
+function normalizeStoredCategory(raw, fallbackNow, existing) {
+  if (!isRecord(raw)) fail('DATA_CORRUPT', '分类数据文件包含无效记录，未做任何修改。')
+  if (typeof raw.id !== 'string' || raw.id.trim() === '') {
+    fail('DATA_CORRUPT', '分类数据文件包含无效的分类 ID，未做任何修改。')
+  }
+  const id = raw.id.trim()
+  if (existing.some(category => category.id === id)) {
+    fail('DATA_CORRUPT', '分类数据文件包含重复的分类 ID，未做任何修改。')
+  }
+  let value
+  try {
+    value = normalizeCategoryInput(raw, existing)
+  } catch (error) {
+    fail('DATA_CORRUPT', `分类数据文件包含无效记录：${error.message}`)
+  }
+  return {
+    id,
+    ...value,
+    createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : fallbackNow,
+  }
+}
+
+function normalizeStoredEvent(raw, fallbackNow, categories = []) {
   if (!isRecord(raw)) fail('DATA_CORRUPT', '日程数据文件包含无效记录，未做任何修改。')
   let value
   try {
-    value = normalizeEventInput(raw)
+    value = normalizeEventInput(raw, categories)
   } catch (error) {
     fail('DATA_CORRUPT', `日程数据文件包含无效记录：${error.message}`)
   }
@@ -285,6 +349,7 @@ export class CalendarStore {
     this.filePath = resolve(filePath)
     this.now = options.now ?? (() => new Date())
     this.idFactory = options.idFactory ?? (() => `evt_${randomUUID()}`)
+    this.categoryIdFactory = options.categoryIdFactory ?? (() => `cat_${randomUUID()}`)
     this.queue = Promise.resolve()
   }
 
@@ -297,7 +362,7 @@ export class CalendarStore {
     try {
       raw = await fs.readFile(this.filePath, 'utf8')
     } catch (error) {
-      if (error?.code === 'ENOENT') return { version: 1, events: [] }
+      if (error?.code === 'ENOENT') return { version: 1, categories: [], events: [] }
       throw error
     }
     let parsed
@@ -308,14 +373,23 @@ export class CalendarStore {
     }
     const rawEvents = Array.isArray(parsed) ? parsed : (isRecord(parsed) && Array.isArray(parsed.events) ? parsed.events : null)
     if (rawEvents === null) fail('DATA_CORRUPT', `日程数据文件结构无法识别，未做任何修改：${this.filePath}`, 500)
+    let rawCategories = []
+    if (isRecord(parsed) && parsed.categories !== undefined) {
+      if (!Array.isArray(parsed.categories)) {
+        fail('DATA_CORRUPT', `分类数据文件结构无法识别，未做任何修改：${this.filePath}`, 500)
+      }
+      rawCategories = parsed.categories
+    }
     const fallbackNow = this.now().toISOString()
-    return { version: 1, events: rawEvents.map(event => normalizeStoredEvent(event, fallbackNow)) }
+    const categories = []
+    for (const raw of rawCategories) categories.push(normalizeStoredCategory(raw, fallbackNow, categories))
+    return { version: 1, categories, events: rawEvents.map(event => normalizeStoredEvent(event, fallbackNow, categories)) }
   }
 
   async _writeDoc(doc) {
     await fs.mkdir(dirname(this.filePath), { recursive: true })
     const temporary = `${this.filePath}.${process.pid}.${randomUUID()}.tmp`
-    const payload = `${JSON.stringify({ version: 1, events: sortEvents(doc.events) }, null, 2)}\n`
+    const payload = `${JSON.stringify({ version: 1, categories: doc.categories, events: sortEvents(doc.events) }, null, 2)}\n`
     try {
       await fs.writeFile(temporary, payload, 'utf8')
       await fs.rename(temporary, this.filePath)
@@ -337,16 +411,24 @@ export class CalendarStore {
     return operation
   }
 
-  async list() {
+  async snapshot() {
     await this.queue
     const doc = await this._readDoc()
-    return sortEvents(doc.events)
+    return { events: sortEvents(doc.events), categories: doc.categories }
+  }
+
+  async list() {
+    return (await this.snapshot()).events
+  }
+
+  async listCategories() {
+    return (await this.snapshot()).categories
   }
 
   async create(input, options = {}) {
-    const value = normalizeEventInput(input)
     const source = ['manual', 'ai', 'agent'].includes(options.source) ? options.source : 'manual'
     return await this._mutate(doc => {
+      const value = normalizeEventInput(input, doc.categories)
       const timestamp = this.now().toISOString()
       const event = {
         id: this.idFactory(),
@@ -371,7 +453,7 @@ export class CalendarStore {
       for (const field of ['title', 'date', 'start', 'end', 'category', 'notes']) {
         if (Object.prototype.hasOwnProperty.call(patch, field)) candidate[field] = patch[field]
       }
-      const value = normalizeEventInput(candidate)
+      const value = normalizeEventInput(candidate, doc.categories)
       const next = {
         ...current,
         ...value,
@@ -408,9 +490,9 @@ export class CalendarStore {
     if (!Array.isArray(inputs)) fail('VALIDATION', 'events 必须是日程数组。')
     if (inputs.length === 0) fail('VALIDATION', '没有可添加的日程。')
     if (inputs.length > MAX_BATCH_EVENTS) fail('VALIDATION', `一次最多添加 ${MAX_BATCH_EVENTS} 条日程。`)
-    const values = inputs.map(input => normalizeEventInput(input))
     const source = ['manual', 'ai', 'agent'].includes(options.source) ? options.source : 'ai'
     return await this._mutate(doc => {
+      const values = inputs.map(input => normalizeEventInput(input, doc.categories))
       const seen = new Set(doc.events.map(eventSignature))
       const added = []
       let skipped = 0
@@ -433,6 +515,26 @@ export class CalendarStore {
         added.push(event)
       }
       return { events: added, skipped }
+    })
+  }
+
+  async createCategory(input) {
+    return await this._mutate(doc => {
+      if (doc.categories.length >= MAX_CUSTOM_CATEGORIES) {
+        fail('VALIDATION', `最多只能创建 ${MAX_CUSTOM_CATEGORIES} 个自定义分类。`)
+      }
+      const value = normalizeCategoryInput(input, doc.categories)
+      let id = this.categoryIdFactory()
+      if (typeof id !== 'string' || id.trim() === '' || doc.categories.some(category => category.id === id)) {
+        id = `cat_${randomUUID()}`
+      }
+      const category = {
+        id,
+        ...value,
+        createdAt: this.now().toISOString(),
+      }
+      doc.categories.push(category)
+      return category
     })
   }
 }
@@ -467,7 +569,7 @@ function extractJson(reply) {
   fail('AI_BAD_JSON', 'AI 返回的日程 JSON 无法解析，请重试。', 422)
 }
 
-export function parseAiPlanReply(reply) {
+export function parseAiPlanReply(reply, categories = []) {
   const parsed = extractJson(reply)
   const warnings = []
   const rawEvents = Array.isArray(parsed)
@@ -501,12 +603,12 @@ export function parseAiPlanReply(reply) {
       date: normalizeDateLoose(raw.date),
       start: normalizeTimeLoose(raw.start),
       end: normalizeTimeLoose(raw.end),
-      category: normalizeCategoryLoose(raw.category),
+      category: normalizeCategoryLoose(raw.category, categories),
       notes: typeof raw.notes === 'string' ? raw.notes : (raw.notes == null ? '' : String(raw.notes)),
     }
     let value
     try {
-      value = normalizeEventInput(mapped)
+      value = normalizeEventInput(mapped, categories)
     } catch (error) {
       warnings.push(`第 ${index + 1} 条建议已忽略：${error.message}`)
       continue
@@ -539,7 +641,7 @@ const AI_SYSTEM_PROMPT = [
   '{"summary":"一句摘要","events":[{"title":"...","date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM","category":"work","notes":""}],"warnings":["..."]}',
 ].join('\n')
 
-export function buildAiPrompt({ text, today, referenceDate, nowText, timezone, offsetMinutes, events = [] }) {
+export function buildAiPrompt({ text, today, referenceDate, nowText, timezone, offsetMinutes, events = [], categories = [] }) {
   const baseToday = isValidDateKey(today) ? today : localDateKey()
   const reference = isValidDateKey(referenceDate) ? referenceDate : baseToday
   const start = [baseToday, reference, startOfWeekKey(reference)].sort()[0]
@@ -556,9 +658,20 @@ export function buildAiPrompt({ text, today, referenceDate, nowText, timezone, o
   const zoneOffset = Number.isFinite(offsetMinutes)
     ? `UTC${offsetMinutes <= 0 ? '+' : '-'}${String(Math.floor(Math.abs(offsetMinutes) / 60)).padStart(2, '0')}:${String(Math.abs(offsetMinutes) % 60).padStart(2, '0')}`
     : ''
+  const customCategories = Array.isArray(categories)
+    ? categories.filter(category => isRecord(category) && typeof category.id === 'string' && typeof category.name === 'string')
+    : []
+  const categoryNames = new Map(customCategories.map(category => [category.id, category.name]))
+  const defaultCategoryRule = 'category 只能是 "work" | "study" | "life" | "health" | "other" 之一。'
+  const categoryRule = customCategories.length > 0
+    ? `category 只能是 "work" | "study" | "life" | "health" | "other" 之一，或使用以下用户自定义分类的 id：${customCategories.map(category => `${category.id}（${category.name}）`).join('、')}。优先选择与用户描述语义相符的分类。`
+    : defaultCategoryRule
+  const system = AI_SYSTEM_PROMPT.includes(defaultCategoryRule)
+    ? AI_SYSTEM_PROMPT.replace(defaultCategoryRule, categoryRule)
+    : `${AI_SYSTEM_PROMPT}\n${categoryRule}`
   const existing = sortEvents(events.filter(event => event.date >= start && event.date <= last))
   const existingLines = existing.slice(0, 160).map(event =>
-    `- ${event.date} ${event.start}-${event.end} [${event.category}] ${event.title}${event.notes ? `（${clampText(event.notes.replace(/\s+/g, ' '), 120)}）` : ''}`)
+    `- ${event.date} ${event.start}-${event.end} [${categoryNames.get(event.category) || event.category}] ${event.title}${event.notes ? `（${clampText(event.notes.replace(/\s+/g, ' '), 120)}）` : ''}`)
   if (existing.length > 160) existingLines.push(`（还有 ${existing.length - 160} 条已有日程未列出）`)
   const user = [
     `当前时间：${nowText || new Date().toLocaleString('zh-CN', { hour12: false })}${timezone ? `（${timezone}${zoneOffset ? `，${zoneOffset}` : ''}）` : ''}`,
@@ -578,5 +691,5 @@ export function buildAiPrompt({ text, today, referenceDate, nowText, timezone, o
     '',
     '请只输出规定的 JSON 对象。',
   ].join('\n')
-  return { system: AI_SYSTEM_PROMPT, user }
+  return { system, user }
 }

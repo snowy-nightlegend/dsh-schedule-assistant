@@ -34,6 +34,12 @@ test('package.json declares an installable, versioned DSH bundle', () => {
   assert.ok(pkg.engines?.dsh, 'engines.dsh should declare supported hosts')
 })
 
+test('engines.dsh declares the verified DSH 0.2.x and 0.3.x host range', () => {
+  // DSH checks this range with semver.satisfies(..., { includePrerelease: true }),
+  // so the range also covers the 0.2.x / 0.3.x prereleases.
+  assert.equal(pkg.engines.dsh, '>=0.2.0-rc.1 <0.4.0-0')
+})
+
 test('package exports and files cover every runtime and listing resource', () => {
   assert.equal(pkg.type, 'module')
   assert.equal(exists(pkg.main), true, 'main should exist')

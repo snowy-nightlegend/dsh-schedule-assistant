@@ -2,7 +2,7 @@
 
 一个自包含的 DeepSeek Harness 个人日程插件：在 DSH 侧栏中用月 / 周 / 日视图安排日程，手动新增、修改、删除，或者让 AI 把一段自然语言拆成可逐项确认的日程建议。插件不依赖任何其他已安装插件，只使用 DSH 的公开运行时服务（`webServer`、`tools`、`locale`、`slots`、模型服务）与浏览器自带的 `fetch`。
 
-当前版本：**1.1.1**。本版把界面顶部的视图切换顺序调整为「月 / 周 / 日」；其余功能与数据格式同 1.1.0（含按 [dsh-market 的收录要求](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md) 补齐的 `dsh.bundle` 清单、`screenshots.json`、市场图标与安装说明）。
+当前版本：**1.1.2**。本版补充 `engines.dsh` 宿主版本要求声明，兼容 DSH 0.2.x 与 0.3.x；功能与数据格式同 1.1.1。
 
 ## 功能
 
@@ -70,9 +70,19 @@ dsh plugin --profile <profile> add github:snowy-nightlegend/dsh-schedule-assista
 
 本插件没有构建步骤，也没有 npm 发布包：仓库里的 `index.js`、`client.js` 与 `src/core.js` 可以直接加载。插件的包名与仓库名为 `dsh-schedule-assistant`；界面入口标题仍为「个人日程」。本地接口路径与数据目录继续沿用 `personal-calendar` 标识，以保持已有日程数据兼容。
 
+## 宿主版本要求
+
+- `package.json` 的 `engines.dsh` 声明为 `>=0.2.0-rc.1 <0.4.0-0`（按 DSH 的 SemVer 匹配规则，预发布版本也参与匹配）。兼容 DSH **0.2.x 与 0.3.x**，不含 0.1.x 与 0.4.x。
+- 已实测：DSH `0.2.0-rc.1`、`0.2.3-alpha.4`（Host 路由、数据存储、Client 侧栏入口与日历界面）以及 `0.3.0-rc.2` ~ `0.3.0-rc.4`。
+- 安全边界：`0.2.2-rc.2` 之前的 DSH 没有 WebServer 路由级默认鉴权，插件的两个 `/api/personal-calendar/*` 接口会像当时的公开路由一样可被访问，请仅在只绑定本机回环地址的实例上使用；从 `0.2.2-rc.2` 起沿用默认的必需鉴权。
+
+### 从 1.1.1 升级
+
+直接用 1.1.2 替换或更新本地插件目录并在 DSH 中重新启用即可。1.1.2 只补充宿主版本要求声明并放宽到 DSH 0.2.x / 0.3.x，功能、界面与数据格式同 1.1.1，已有日程与自定义分类无需迁移。
+
 ### 从 1.1.0 升级
 
-直接用 1.1.1 替换或更新本地插件目录并在 DSH 中重新启用即可。1.1.1 只调整界面顶部的视图切换顺序为「月 / 周 / 日」，继续读取 1.1.0 / 1.0.3 的同一数据文件与 `version: 1` 格式，已有日程与自定义分类无需导出、导入或手工迁移。
+直接用 1.1.2 替换或更新本地插件目录并在 DSH 中重新启用即可。1.1.1 只调整界面顶部的视图切换顺序为「月 / 周 / 日」，1.1.2 只补充宿主版本要求声明，继续读取 1.1.0 / 1.0.3 的同一数据文件与 `version: 1` 格式，已有日程与自定义分类无需导出、导入或手工迁移。
 
 ### 从 1.0.2 或更早版本升级
 
@@ -86,7 +96,7 @@ dsh plugin --profile <profile> add github:snowy-nightlegend/dsh-schedule-assista
 - 旧日程批量清理与普通增删改共用同一条写入队列，只做一次原子写入；如果文件损坏，清理同样会报错且不改动原文件。清理没有撤销或回收站。
 - 删除插件不会自动删除这个数据文件；重新安装后可继续使用。需要清空日历时，手动删除该文件即可（请先停用插件或确认没有并发写入）。
 - AI 排程只会在用户点击「AI 解析日程」或调用 `calendar_ai_plan` 时，把当前请求文本、相关日期范围、当前时间与你已有的相关日程发送给**当前配置的默认模型提供方**；不会访问其他插件的数据，也不会自动保存生成结果。没有可用模型时，手动日程功能完全不受影响。
-- **浏览器与网络**：页面只请求同源路由 `/api/personal-calendar/state` 与 `/api/personal-calendar/action`，沿用 WebServer 默认鉴权；除上述模型调用外不访问外部网络服务，不加载第三方脚本或图片，也不读取其他插件的数据。插件注册 7 个 `calendar_*` Agent 工具（`calendar_list`、`calendar_create`、`calendar_update`、`calendar_delete`、`calendar_ai_plan`、`calendar_apply_plan`、`calendar_create_category`）。
+- **浏览器与网络**：页面只请求同源路由 `/api/personal-calendar/state` 与 `/api/personal-calendar/action`，沿用 WebServer 默认鉴权（DSH 0.2.2-rc.2 之前的例外见「宿主版本要求」）；除上述模型调用外不访问外部网络服务，不加载第三方脚本或图片，也不读取其他插件的数据。插件注册 7 个 `calendar_*` Agent 工具（`calendar_list`、`calendar_create`、`calendar_update`、`calendar_delete`、`calendar_ai_plan`、`calendar_apply_plan`、`calendar_create_category`）。
 
 ## 行为约定与限制
 
@@ -140,10 +150,11 @@ node --check src/core.js
   - `createMany`：`{ "action": "createMany", "events": [ ... ], "confirmConflict?": false }`。与不允许冲突的已有日程重叠时同样返回 409 `TIME_CONFLICT` 与 `conflicts`（按已有日程去重）。
   - `aiPlan`：`{ "action": "aiPlan", "text": "...", "referenceDate": "YYYY-MM-DD", "today": "YYYY-MM-DD", "nowText": "...", "timezone": "Asia/Shanghai", "offsetMinutes": -480 }`
   - `createCategory`：`{ "action": "createCategory", "category": { "name": "阅读", "color": "#8E4EC6" } }`，返回 `{ ok: true, category: { id, name, color, createdAt } }`。`create` / `update` / `createMany` 的 `category` 可传内置分类 id（`work | study | life | health | other`）或已存在的自定义分类 id。
-- 两个路由都通过 `ctx.webServer.register` 注册，沿用 WebServer 的默认鉴权（仅已认证的同源页面可访问）。
+- 两个路由都通过 `ctx.webServer.register` 注册，沿用 WebServer 的默认鉴权（DSH 0.2.2-rc.2 起仅已认证的同源页面可访问；更早的 0.2.x 见「宿主版本要求」）。
 
 ## 版本记录
 
+- **1.1.2** — 补充 `engines.dsh` 宿主版本要求声明：`>=0.2.0-rc.1 <0.4.0-0`，兼容 DSH 0.2.x 与 0.3.x；功能与数据格式不变。
 - **1.1.1** — 界面顶部的视图切换顺序改为「月 / 周 / 日」；数据格式不变。
 - **1.1.0** — 按 dsh-market 收录要求准备上架：新增 `screenshots.json` 与 5 张真实界面截图、180×180 市场图标、安装说明与包元数据检查测试；没有功能与数据格式变更。
 - **1.0.3** — 时间冲突确认与「允许时间冲突」。

@@ -34,10 +34,11 @@ test('package.json declares an installable, versioned DSH bundle', () => {
   assert.ok(pkg.engines?.dsh, 'engines.dsh should declare supported hosts')
 })
 
-test('engines.dsh declares the verified DSH 0.2.x and 0.3.x host range', () => {
+test('engines.dsh declares the verified DSH 0.2.x, 0.3.x and 0.4.x host range', () => {
   // DSH checks this range with semver.satisfies(..., { includePrerelease: true }),
-  // so the range also covers the 0.2.x / 0.3.x prereleases.
-  assert.equal(pkg.engines.dsh, '>=0.2.0-rc.1 <0.4.0-0')
+  // so the range also covers the 0.2.x / 0.3.x / 0.4.x prereleases, including
+  // 0.4.0-alpha.1 and 0.4.0-alpha.2.
+  assert.equal(pkg.engines.dsh, '>=0.2.0-rc.1 <0.5.0-0')
 })
 
 test('package exports and files cover every runtime and listing resource', () => {

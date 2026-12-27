@@ -14,6 +14,14 @@ import {
   oneMonthBeforeKey,
   parseAiPlanReply,
 } from './src/core.js'
+import {
+  catalogHasModel,
+  defaultModelSelection,
+  loadModelCatalog,
+  normalizeModelSelection,
+  normalizeReasoningEffort,
+  resolveReasoningEffort,
+} from './src/models.js'
 
 const API_PREFIX = '/api/personal-calendar'
 const AI_TIMEOUT_MS = 65_000
@@ -74,6 +82,7 @@ export class CalendarService {
     this.store = store
     this.getLlm = options.getLlm ?? (() => undefined)
     this.getDefaultModel = options.getDefaultModel ?? (() => undefined)
+    this.getModelController = options.getModelController ?? (() => undefined)
     this.now = options.now ?? (() => new Date())
     this.aiTimeoutMs = Number.isFinite(options.aiTimeoutMs) && options.aiTimeoutMs > 0
       ? options.aiTimeoutMs
@@ -95,6 +104,22 @@ export class CalendarService {
   async listCategories() {
     const snapshot = await this.store.snapshot()
     return { categories: snapshot.categories }
+  }
+
+  async listModels() {
+    return await loadModelCatalog({
+      getModelController: this.getModelController,
+      getLlm: this.getLlm,
+      getDefaultModel: this.getDefaultModel,
+    })
+  }
+
+  async resolveRequestedModel(selection) {
+    const catalog = await this.listModels()
+    if (!catalogHasModel(catalog, selection)) {
+      throw new CalendarError('AI_MODEL_UNAVAILABLE', '所选模型已不可用，请重新选择模型。', 400)
+    }
+    return selection
   }
 
   async createCategory(input) {
@@ -144,6 +169,8 @@ export class CalendarService {
     if (text.length > MAX_AI_TEXT_LENGTH) {
       throw new CalendarError('VALIDATION', `描述不能超过 ${MAX_AI_TEXT_LENGTH} 个字符，请精简后再试。`)
     }
+    const requestedModel = normalizeModelSelection(request.model)
+    const requestedEffort = normalizeReasoningEffort(request.reasoningEffort)
     const llm = this.getLlm()
     if (llm === undefined || llm === null || (typeof llm.stream !== 'function' && typeof llm.prepareCall !== 'function')) {
       throw new CalendarError('AI_UNAVAILABLE', '当前运行环境没有提供可用的模型服务，暂时无法使用 AI 排程。', 503)
@@ -163,7 +190,26 @@ export class CalendarService {
     const existing = snapshot.events
     const categories = snapshot.categories
     const prompt = buildAiPrompt({ text, today, referenceDate, nowText, timezone, offsetMinutes, events: existing, categories })
-    const model = await resolveModel(llm, this.getDefaultModel())
+    let catalog
+    try {
+      catalog = await this.listModels()
+    } catch (error) {
+      if (requestedModel !== undefined || requestedEffort !== undefined) throw error
+      catalog = { default: null, groups: [], failures: [] }
+    }
+    let model
+    if (requestedModel !== undefined) {
+      if (!catalogHasModel(catalog, requestedModel)) {
+        throw new CalendarError('AI_MODEL_UNAVAILABLE', '所选模型已不可用，请重新选择模型。', 400)
+      }
+      model = requestedModel
+    } else {
+      const preferred = defaultModelSelection(catalog)
+      model = preferred !== undefined && catalogHasModel(catalog, preferred)
+        ? preferred
+        : await resolveModel(llm, this.getDefaultModel())
+    }
+    const reasoningEffort = resolveReasoningEffort(catalog, model, requestedEffort)
     const controller = new AbortController()
     let timedOut = false
     const timer = setTimeout(() => {
@@ -182,6 +228,7 @@ export class CalendarService {
         temperature: 0.2,
         maxTokens: 2400,
       }
+      if (reasoningEffort !== undefined) call.reasoningEffort = reasoningEffort
       const message = {
         id: randomUUID(),
         role: 'user',
@@ -248,7 +295,11 @@ export class CalendarService {
         summary: plan.summary,
         events,
         warnings: [...new Set(warnings)].slice(0, 24),
-        meta: { provider: model.provider, model: model.model },
+        meta: {
+          provider: model.provider,
+          model: model.model,
+          ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+        },
       }
     } catch (error) {
       if (timedOut) {
@@ -359,6 +410,23 @@ export function makeRoutes(service) {
         try {
           const body = await readJsonBody(req)
           const result = await service.handleAction(body)
+          sendJson(res, 200, { ok: true, ...result })
+        } catch (error) {
+          const failure = errorPayload(error)
+          sendJson(res, failure.status, failure.body)
+        }
+      },
+    },
+    {
+      kind: 'exact',
+      path: `${API_PREFIX}/models`,
+      handler: async (req, res) => {
+        if (req.method !== 'GET') {
+          sendJson(res, 405, { ok: false, code: 'METHOD_NOT_ALLOWED', error: '该接口仅支持 GET。' })
+          return
+        }
+        try {
+          const result = await service.listModels()
           sendJson(res, 200, { ok: true, ...result })
         } catch (error) {
           const failure = errorPayload(error)
@@ -537,6 +605,7 @@ export function apply(ctx) {
   const service = new CalendarService(store, {
     getLlm: () => ctx.get('llm'),
     getDefaultModel: () => ctx.get('agentDefaultModel'),
+    getModelController: () => ctx.get('modelController'),
   })
   // Register tools at plugin scope: ToolsService owns their disposers and
   // removes them when this plugin reloads or unloads.

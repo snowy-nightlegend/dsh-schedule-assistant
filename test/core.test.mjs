@@ -832,6 +832,257 @@ test('CalendarService.aiPlan falls back to the first registered model and surfac
   })
 })
 
+test('CalendarService.listModels prefers the host model catalog and preserves provider failures', async () => {
+  await withStore(async store => {
+    let catalogCalls = 0
+    const service = new CalendarService(store, {
+      getModelController: () => ({
+        async catalog() {
+          catalogCalls += 1
+          return {
+            default: { provider: 'p1', model: 'm2' },
+            routableProviders: ['p1', 'p3'],
+            groups: [
+              {
+                id: 'p1',
+                name: 'Provider One',
+                models: [
+                  { id: 'm1', name: 'Model One', description: 'Fast model' },
+                  { id: 'm2' },
+                  { id: 'm1', name: 'Duplicate' },
+                  { id: '' },
+                ],
+              },
+              { id: 'p2', name: 'Provider Two', models: [] },
+              { id: 'p3', name: 'Provider Three', models: [{ id: 'm3', name: 'Model Three' }] },
+            ],
+            failures: [{ id: 'p4', name: 'Provider Four', message: 'internal details' }],
+          }
+        },
+      }),
+      getLlm: () => { throw new Error('llm should not be touched when the host catalog works') },
+    })
+    const catalog = await service.listModels()
+    assert.equal(catalogCalls, 1)
+    assert.deepEqual(catalog.default, { provider: 'p1', model: 'm2' })
+    assert.deepEqual(catalog.groups, [
+      {
+        id: 'p1',
+        name: 'Provider One',
+        models: [
+          { id: 'm1', name: 'Model One', description: 'Fast model' },
+          { id: 'm2', name: 'm2' },
+        ],
+      },
+      { id: 'p3', name: 'Provider Three', models: [{ id: 'm3', name: 'Model Three' }] },
+    ])
+    assert.deepEqual(catalog.failures, [{ id: 'p4', name: 'Provider Four' }])
+  })
+})
+
+test('CalendarService.listModels falls back to the provider registry when the host catalog fails', async () => {
+  await withStore(async store => {
+    const service = new CalendarService(store, {
+      getModelController: () => ({ async catalog() { throw new Error('catalog unavailable') } }),
+      getDefaultModel: () => ({ currentSelection: () => ({ provider: 'p1', model: 'm1' }) }),
+      getLlm: () => ({
+        async listProviders() {
+          return [{ id: 'p1', name: 'P1' }, { id: 'p2', name: 'P2' }, { id: 'p3', name: 'P3' }]
+        },
+        async listModels(provider) {
+          if (provider === 'p1') return [{ id: 'm1' }, { id: 'm1' }, 'm2', '']
+          if (provider === 'p2') throw new Error('provider offline')
+          return []
+        },
+      }),
+    })
+    const catalog = await service.listModels()
+    assert.deepEqual(catalog.default, { provider: 'p1', model: 'm1' })
+    assert.deepEqual(catalog.groups, [
+      { id: 'p1', name: 'P1', models: [{ id: 'm1', name: 'm1' }, { id: 'm2', name: 'm2' }] },
+    ])
+    assert.deepEqual(catalog.failures, [{ id: 'p2', name: 'P2' }])
+
+    const unavailable = new CalendarService(store, {
+      getLlm: () => ({ async listProviders() { throw new Error('registry offline') } }),
+    })
+    await assert.rejects(unavailable.listModels(), error => error.code === 'AI_UNAVAILABLE' && error.status === 503)
+    const empty = new CalendarService(store, {})
+    assert.deepEqual(await empty.listModels(), { default: null, groups: [], failures: [] })
+  })
+})
+
+test('aiPlan uses a selected catalog model and rejects models outside the catalog', async () => {
+  await withStore(async store => {
+    const llm = fakeLlm(jsonReply({
+      summary: '评审安排',
+      events: [{ title: '评审', date: '2026-12-16', start: '09:00', end: '10:00', category: 'work', notes: '' }],
+      warnings: [],
+    }))
+    llm.listProviders = async () => [{ id: 'p1', name: 'P1' }, { id: 'p2', name: 'P2' }]
+    llm.listModels = async provider => provider === 'p1'
+      ? [{ id: 'm1', name: 'M1' }]
+      : [{ id: 'm2', name: 'M2' }]
+    let defaultReads = 0
+    const modelController = {
+      async catalog() {
+        return {
+          default: { provider: 'p1', model: 'm1' },
+          groups: [
+            { id: 'p1', name: 'P1', models: [{ id: 'm1', name: 'M1' }] },
+            { id: 'p2', name: 'P2', models: [{ id: 'm2', name: 'M2' }] },
+          ],
+          failures: [],
+        }
+      },
+    }
+    const service = new CalendarService(store, {
+      getLlm: () => llm,
+      getModelController: () => modelController,
+      getDefaultModel: () => {
+        defaultReads += 1
+        return { currentSelection: () => ({ provider: 'p1', model: 'm1' }) }
+      },
+      now: () => NOW,
+    })
+    const base = { text: '明天上午9点评审', today: '2026-12-15', referenceDate: '2026-12-16' }
+    const selected = await service.aiPlan({ ...base, model: { provider: 'p2', model: 'm2' } })
+    assert.deepEqual(selected.meta, { provider: 'p2', model: 'm2' })
+    assert.equal(llm.calls.at(-1).config.provider, 'p2')
+    assert.equal(llm.calls.at(-1).config.model, 'm2')
+    assert.equal(defaultReads, 0)
+
+    const byDefault = await service.aiPlan(base)
+    assert.deepEqual(byDefault.meta, { provider: 'p1', model: 'm1' })
+    assert.equal(defaultReads, 0)
+    assert.equal(llm.calls.at(-1).config.provider, 'p1')
+
+    const callCount = llm.calls.length
+    for (const model of [
+      { provider: 'p1', model: 'm2' },
+      { provider: 'p3', model: 'm3' },
+    ]) {
+      await assert.rejects(
+        service.aiPlan({ ...base, model }),
+        error => error.code === 'AI_MODEL_UNAVAILABLE' && error.status === 400,
+      )
+    }
+    assert.equal(llm.calls.length, callCount, 'an unavailable model must not call the provider')
+
+    for (const model of [{ provider: 'p1' }, { model: 'm1' }, 'm1', []]) {
+      await assert.rejects(service.aiPlan({ ...base, model }), error => error.code === 'VALIDATION')
+    }
+
+    const fallback = new CalendarService(store, {
+      getLlm: () => llm,
+      getDefaultModel: () => undefined,
+      now: () => NOW,
+    })
+    const fallbackPlan = await fallback.aiPlan({ ...base, model: { provider: 'p2', model: 'm2' } })
+    assert.deepEqual(fallbackPlan.meta, { provider: 'p2', model: 'm2' })
+    await assert.rejects(
+      fallback.aiPlan({ ...base, model: { provider: 'p1', model: 'missing' } }),
+      error => error.code === 'AI_MODEL_UNAVAILABLE' && error.status === 400,
+    )
+  })
+})
+
+test('aiPlan defaults to DeepSeek-V4.1-Flash with low reasoning effort and validates selected effort', async () => {
+  await withStore(async store => {
+    const llm = fakeLlm(jsonReply({
+      summary: '评审安排',
+      events: [{ title: '评审', date: '2026-12-16', start: '09:00', end: '10:00', category: 'work', notes: '' }],
+      warnings: [],
+    }))
+    const deepseekReasoning = {
+      efforts: [
+        { id: 'off', name: 'Off' },
+        { id: 'low', name: 'Low' },
+        { id: 'high', name: 'High' },
+        { id: 'max', name: 'Max' },
+      ],
+      defaultEffort: 'high',
+    }
+    const modelController = {
+      async catalog() {
+        return {
+          default: { provider: 'deepseek-account', model: 'deepseek-v4-pro' },
+          groups: [
+            {
+              id: 'deepseek-account',
+              name: 'DeepSeek',
+              models: [
+                { id: 'deepseek-v4-pro', name: 'DeepSeek-V4-Pro', reasoning: deepseekReasoning },
+                { id: 'deepseek-flash', name: 'DeepSeek-V4.1-Flash', reasoning: deepseekReasoning },
+                {
+                  id: 'limited',
+                  name: 'Limited Model',
+                  reasoning: { efforts: [{ id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], defaultEffort: 'high' },
+                },
+              ],
+            },
+            { id: 'plain', name: 'Plain', models: [{ id: 'plain-1', name: 'Plain One' }] },
+          ],
+          failures: [],
+        }
+      },
+    }
+    let defaultReads = 0
+    const service = new CalendarService(store, {
+      getLlm: () => llm,
+      getModelController: () => modelController,
+      getDefaultModel: () => {
+        defaultReads += 1
+        return { currentSelection: () => ({ provider: 'deepseek-account', model: 'deepseek-v4-pro', reasoningEffort: 'max' }) }
+      },
+      now: () => NOW,
+    })
+    const base = { text: '明天上午9点评审', today: '2026-12-15', referenceDate: '2026-12-16' }
+
+    const catalog = await service.listModels()
+    assert.deepEqual(catalog.groups[0].models[1].reasoning, deepseekReasoning)
+
+    const byDefault = await service.aiPlan(base)
+    assert.deepEqual(byDefault.meta, { provider: 'deepseek-account', model: 'deepseek-flash', reasoningEffort: 'low' })
+    assert.equal(llm.calls.at(-1).config.provider, 'deepseek-account')
+    assert.equal(llm.calls.at(-1).config.model, 'deepseek-flash')
+    assert.equal(llm.calls.at(-1).config.reasoningEffort, 'low')
+    assert.equal(defaultReads, 0, 'catalog default model resolution must not need the host default')
+
+    const high = await service.aiPlan({
+      ...base,
+      model: { provider: 'deepseek-account', model: 'deepseek-flash' },
+      reasoningEffort: 'high',
+    })
+    assert.deepEqual(high.meta, { provider: 'deepseek-account', model: 'deepseek-flash', reasoningEffort: 'high' })
+    assert.equal(llm.calls.at(-1).config.reasoningEffort, 'high')
+
+    const limited = await service.aiPlan({ ...base, model: { provider: 'deepseek-account', model: 'limited' } })
+    assert.equal(limited.meta.reasoningEffort, 'high', 'unsupported low falls back to the model default effort')
+    assert.equal(llm.calls.at(-1).config.reasoningEffort, 'high')
+
+    const plain = await service.aiPlan({ ...base, model: { provider: 'plain', model: 'plain-1' } })
+    assert.deepEqual(plain.meta, { provider: 'plain', model: 'plain-1' })
+    assert.equal(Object.hasOwn(llm.calls.at(-1), 'config') && Object.hasOwn(llm.calls.at(-1).config, 'reasoningEffort'), false)
+
+    const callCount = llm.calls.length
+    await assert.rejects(
+      service.aiPlan({ ...base, model: { provider: 'plain', model: 'plain-1' }, reasoningEffort: 'low' }),
+      error => error.code === 'AI_REASONING_EFFORT_UNAVAILABLE' && error.status === 400,
+    )
+    for (const reasoningEffort of ['medium', 'ultra']) {
+      await assert.rejects(
+        service.aiPlan({ ...base, reasoningEffort }),
+        error => error.code === 'AI_REASONING_EFFORT_UNAVAILABLE' && error.status === 400,
+      )
+    }
+    for (const reasoningEffort of ['', '   ', 1, {}, 'x'.repeat(101)]) {
+      await assert.rejects(service.aiPlan({ ...base, reasoningEffort }), error => error.code === 'VALIDATION')
+    }
+    assert.equal(llm.calls.length, callCount, 'an unavailable or malformed effort must not call the provider')
+  })
+})
+
 test('CalendarService.aiPlan distinguishes timeout from caller cancellation', async () => {
   await withStore(async store => {
     function hangingLlm() {
@@ -958,6 +1209,55 @@ test('HTTP routes return JSON for state, mutations, method errors and malformed 
     await actionRoute.handler(fakeRequest('POST', '/api/personal-calendar/action', JSON.stringify({ action: 'cleanupOld', today: 'bad' }), { 'content-type': 'application/json' }), res)
     assert.equal(res.status, 400)
     assert.equal(JSON.parse(res.body).code, 'VALIDATION')
+  })
+})
+
+test('HTTP models route returns the catalog, method errors and upstream failures', async () => {
+  await withStore(async store => {
+    const service = new CalendarService(store, {
+      getModelController: () => ({
+        async catalog() {
+          return {
+            default: { provider: 'p1', model: 'm1' },
+            groups: [{ id: 'p1', name: 'P1', models: [{ id: 'm1', name: 'M1' }] }],
+            failures: [],
+          }
+        },
+      }),
+      now: () => NOW,
+    })
+    const routes = makeRoutes(service)
+    assert.deepEqual(routes.map(route => route.path), [
+      '/api/personal-calendar/state',
+      '/api/personal-calendar/action',
+      '/api/personal-calendar/models',
+    ])
+    const modelsRoute = routes[2]
+    let res = fakeResponse()
+    await modelsRoute.handler(fakeRequest('GET', '/api/personal-calendar/models'), res)
+    assert.equal(res.status, 200)
+    assert.equal(res.headers['cache-control'], 'no-store')
+    assert.deepEqual(JSON.parse(res.body), {
+      ok: true,
+      default: { provider: 'p1', model: 'm1' },
+      groups: [{ id: 'p1', name: 'P1', models: [{ id: 'm1', name: 'M1' }] }],
+      failures: [],
+    })
+
+    res = fakeResponse()
+    await modelsRoute.handler(fakeRequest('POST', '/api/personal-calendar/models'), res)
+    assert.equal(res.status, 405)
+    assert.equal(JSON.parse(res.body).code, 'METHOD_NOT_ALLOWED')
+
+    const broken = new CalendarService(store, {
+      getLlm: () => ({ async listProviders() { throw new Error('registry offline') } }),
+      now: () => NOW,
+    })
+    const [, , brokenModelsRoute] = makeRoutes(broken)
+    res = fakeResponse()
+    await brokenModelsRoute.handler(fakeRequest('GET', '/api/personal-calendar/models'), res)
+    assert.equal(res.status, 503)
+    assert.equal(JSON.parse(res.body).code, 'AI_UNAVAILABLE')
   })
 })
 

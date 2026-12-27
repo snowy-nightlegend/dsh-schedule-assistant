@@ -21,6 +21,9 @@ function readPng(rel) {
 test('package.json declares an installable, versioned DSH bundle', () => {
   assert.equal(pkg.name, 'dsh-schedule-assistant')
   assert.match(pkg.version, /^\d+\.\d+\.\d+$/)
+  const readme = readFileSync(path.join(ROOT, 'README.md'), 'utf8')
+  assert.ok(readme.includes(`当前版本：**${pkg.version}**`), 'README should name the current package version')
+  assert.ok(readme.includes(`- **${pkg.version}** —`), 'README version history should include the current package version')
   assert.ok(pkg.dsh?.bundle?.patch, 'dsh.bundle.patch is required for dsh plugin add')
   assert.ok(exists(pkg.dsh.bundle.patch), 'bundle patch should exist')
 

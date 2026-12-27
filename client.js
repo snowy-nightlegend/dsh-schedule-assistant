@@ -7,6 +7,10 @@ window.__ModuleLoader__.load({
     const NS = 'schedule-assistant'
     const PANEL_ID = 'personal-calendar'
     const API = 'api/personal-calendar'
+    const AI_MODEL_STORAGE_KEY = 'dsh-schedule-assistant:ai-model'
+    const AI_REASONING_STORAGE_KEY = 'dsh-schedule-assistant:ai-reasoning-effort'
+    const DEFAULT_AI_MODEL_ID = 'deepseek-flash'
+    const DEFAULT_AI_EFFORT = 'low'
     const HOUR_HEIGHT = 70
     const DAY_MINUTES = 1440
     const BASE_CATEGORIES = ['work', 'study', 'life', 'health']
@@ -93,6 +97,19 @@ window.__ModuleLoader__.load({
       "用一句话描述安排，AI 会拆成可确认的日程，不会直接写入。": "用一句话描述安排，AI 会拆成可确认的日程，不会直接写入。",
       "例如：明天上午 9 点项目评审 1 小时，下午 2 点写周报，晚上 7 点健身 1 小时": "例如：明天上午 9 点项目评审 1 小时，下午 2 点写周报，晚上 7 点健身 1 小时",
       "以 {date} 为参考日理解“当天”": "以 {date} 为参考日理解“当天”",
+      "模型": "模型",
+      "AI 解析模型": "AI 解析模型",
+      "思考强度": "思考强度",
+      "AI 思考强度": "AI 思考强度",
+      "跟随 DSH 默认模型": "跟随 DSH 默认模型",
+      "暂无可用模型": "暂无可用模型",
+      "该模型不支持调整思考强度": "该模型不支持调整思考强度",
+      "正在加载模型列表…": "正在加载模型列表…",
+      "无法加载模型列表：{error}": "无法加载模型列表：{error}",
+      "模型列表为空，将使用 DSH 默认模型。": "模型列表为空，将使用 DSH 默认模型。",
+      "部分模型提供方暂不可用：{providers}": "部分模型提供方暂不可用：{providers}",
+      "所选模型已不可用，请重新选择模型。": "所选模型已不可用，请重新选择模型。",
+      "所选思考强度不可用，请重新选择。": "所选思考强度不可用，请重新选择。",
       "清空": "清空",
       "试试这些": "试试这些",
       "明天上午 9 点项目评审 1 小时，下午 2 点写周报，晚上 7 点健身 1 小时": "明天上午 9 点项目评审 1 小时，下午 2 点写周报，晚上 7 点健身 1 小时",
@@ -137,6 +154,7 @@ window.__ModuleLoader__.load({
       "还有 {count} 条提示": "还有 {count} 条提示",
       "收起提示": "收起提示",
       "由 {model} 生成": "由 {model} 生成",
+      "由 {model} 生成 · 思考强度 {effort}": "由 {model} 生成 · 思考强度 {effort}",
       "已添加 {added} 项日程": "已添加 {added} 项日程",
       "，跳过 {skipped} 项重复日程": "，跳过 {skipped} 项重复日程",
       "请至少选择一项建议。": "请至少选择一项建议。",
@@ -256,6 +274,19 @@ window.__ModuleLoader__.load({
       "用一句话描述安排，AI 会拆成可确认的日程，不会直接写入。": "Describe your plans in a sentence. AI drafts events for you to confirm; nothing is saved automatically.",
       "例如：明天上午 9 点项目评审 1 小时，下午 2 点写周报，晚上 7 点健身 1 小时": "e.g. Tomorrow 9am project review for 1 hour, 2pm weekly report, 7pm workout for 1 hour",
       "以 {date} 为参考日理解“当天”": "“This day” refers to {date}",
+      "模型": "Model",
+      "AI 解析模型": "AI planning model",
+      "思考强度": "Thinking effort",
+      "AI 思考强度": "AI thinking effort",
+      "跟随 DSH 默认模型": "Use the DSH default model",
+      "暂无可用模型": "No models available",
+      "该模型不支持调整思考强度": "This model does not support thinking effort selection.",
+      "正在加载模型列表…": "Loading models…",
+      "无法加载模型列表：{error}": "Could not load models: {error}",
+      "模型列表为空，将使用 DSH 默认模型。": "No models are listed; the DSH default model will be used.",
+      "部分模型提供方暂不可用：{providers}": "Some model providers are unavailable: {providers}",
+      "所选模型已不可用，请重新选择模型。": "The selected model is no longer available. Please choose another model.",
+      "所选思考强度不可用，请重新选择。": "The selected thinking effort is not available. Please choose another.",
       "清空": "Clear",
       "试试这些": "TRY AN EXAMPLE",
       "明天上午 9 点项目评审 1 小时，下午 2 点写周报，晚上 7 点健身 1 小时": "Tomorrow 9am project review for 1 hour, 2pm weekly report, 7pm workout for 1 hour",
@@ -300,6 +331,7 @@ window.__ModuleLoader__.load({
       "还有 {count} 条提示": "And {count} more notes",
       "收起提示": "Show fewer notes",
       "由 {model} 生成": "Drafted by {model}",
+      "由 {model} 生成 · 思考强度 {effort}": "Drafted by {model} · thinking effort {effort}",
       "已添加 {added} 项日程": "Added {added} events",
       "，跳过 {skipped} 项重复日程": ", skipped {skipped} duplicates",
       "请至少选择一项建议。": "Select at least one suggestion.",
@@ -523,6 +555,15 @@ window.__ModuleLoader__.load({
 .pc-ai-body { display: flex; flex-direction: column; gap: 12px; padding: 12px 18px 18px; }
 .pc-ai-ref-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--dsw-alias-label-secondary); font-size: 14px; }
 .pc-ai-ref-row span { min-width: 0; }
+.pc-model-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(118px, 36%); gap: 10px; align-items: start; }
+.pc-model-fields .pc-model-field { min-width: 0; }
+.pc-model-field { display: flex; flex-direction: column; gap: 6px; }
+.pc-model-label { color: var(--dsw-alias-label-secondary); font-size: 13.5px; font-weight: 700; letter-spacing: .02em; }
+.pc-model-select { min-height: 38px; padding: 7px 10px; font-size: 15px; }
+.pc-model-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.45; }
+.pc-model-note--error { color: var(--dsw-alias-state-error-primary); }
+.pc-model-retry { appearance: none; padding: 0; border: 0; background: transparent; color: inherit; font-size: 13px; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.pc-model-retry:disabled { opacity: .5; cursor: not-allowed; }
 .pc-ai-clear { appearance: none; flex: none; padding: 0; border: 0; background: transparent; color: var(--dsw-alias-label-secondary); font-size: 14px; font-weight: 600; cursor: pointer; }
 .pc-ai-clear:hover { color: var(--dsw-alias-label-primary); text-decoration: underline; }
 .pc-textarea { display: block; width: 100%; min-height: 110px; max-height: 240px; resize: vertical; padding: 11px 13px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; outline: none; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: 15.5px; line-height: 1.55; transition: border-color .15s ease, box-shadow .15s ease; }
@@ -694,6 +735,7 @@ window.__ModuleLoader__.load({
   .pc-jump { padding-left: 5px; }
   .pc-cal-hint { display: none; }
   .pc-grid { min-width: 680px; }
+  .pc-model-fields { grid-template-columns: 1fr; }
   .pc-form-row { grid-template-columns: 1fr 1fr; }
   .pc-form-row .pc-field:first-child { grid-column: 1 / -1; }
   .pc-modal { padding: 18px; }
@@ -963,6 +1005,8 @@ window.__ModuleLoader__.load({
     const ERROR_KEYS = {
       NETWORK: '网络请求失败，请检查 DSH 是否仍在运行。',
       AI_UNAVAILABLE: '尚未配置可用的 AI 模型。请先在 DSH「设置 → 模型」中配置模型并选择默认模型。',
+      AI_MODEL_UNAVAILABLE: '所选模型已不可用，请重新选择模型。',
+      AI_REASONING_EFFORT_UNAVAILABLE: '所选思考强度不可用，请重新选择。',
       AI_TIMEOUT: 'AI 解析超时，请稍后重试。',
       AI_EMPTY: 'AI 没有返回内容，请稍后重试。',
       AI_BAD_JSON: 'AI 返回的日程 JSON 无法解析，请重试。',
@@ -976,6 +1020,8 @@ window.__ModuleLoader__.load({
       const code = error && typeof error === 'object' ? error.code : undefined
       if (code === 'AI_ABORTED') return t('已取消 AI 请求。')
       if (code === 'NETWORK') return t('网络请求失败，请检查 DSH 是否仍在运行。')
+      if (code === 'AI_MODEL_UNAVAILABLE') return t('所选模型已不可用，请重新选择模型。')
+      if (code === 'AI_REASONING_EFFORT_UNAVAILABLE') return t('所选思考强度不可用，请重新选择。')
       if (!isZh && code && ERROR_KEYS[code]) return t(ERROR_KEYS[code])
       const message = errorMessage(error)
       if (message === 'Request failed' || message === 'Network request failed') {
@@ -1032,6 +1078,251 @@ window.__ModuleLoader__.load({
         throw error
       }
       return data
+    }
+
+    function normalizeClientReasoning(raw) {
+      if (!raw || typeof raw !== 'object' || !Array.isArray(raw.efforts)) return null
+      const efforts = []
+      const seen = new Set()
+      for (const effort of raw.efforts) {
+        if (!effort || typeof effort !== 'object' || typeof effort.id !== 'string' || effort.id.trim() === '') continue
+        const id = effort.id.trim()
+        if (id.length > 100 || seen.has(id)) continue
+        seen.add(id)
+        const entry = {
+          id,
+          name: typeof effort.name === 'string' && effort.name.trim() !== '' ? effort.name.trim() : id,
+        }
+        if (typeof effort.description === 'string' && effort.description.trim() !== '') entry.description = effort.description.trim()
+        efforts.push(entry)
+        if (efforts.length >= 16) break
+      }
+      if (efforts.length === 0) return null
+      const defaultEffort = typeof raw.defaultEffort === 'string' && seen.has(raw.defaultEffort.trim())
+        ? raw.defaultEffort.trim()
+        : undefined
+      return defaultEffort === undefined ? { efforts } : { efforts, defaultEffort }
+    }
+
+    function normalizeClientModelCatalog(data) {
+      const catalog = { default: null, groups: [], failures: [] }
+      if (!data || typeof data !== 'object') return catalog
+      const defaultSelection = data.default
+      if (defaultSelection && typeof defaultSelection === 'object'
+        && typeof defaultSelection.provider === 'string' && defaultSelection.provider.trim() !== ''
+        && typeof defaultSelection.model === 'string' && defaultSelection.model.trim() !== '') {
+        catalog.default = {
+          provider: defaultSelection.provider.trim(),
+          model: defaultSelection.model.trim(),
+        }
+      }
+      if (Array.isArray(data.groups)) {
+        for (const group of data.groups) {
+          if (!group || typeof group !== 'object' || typeof group.id !== 'string' || group.id.trim() === '' || !Array.isArray(group.models)) continue
+          const id = group.id.trim()
+          const seen = new Set()
+          const models = []
+          for (const model of group.models) {
+            if (!model || typeof model !== 'object' || typeof model.id !== 'string' || model.id.trim() === '') continue
+            const modelId = model.id.trim()
+            if (seen.has(modelId)) continue
+            seen.add(modelId)
+            const item = {
+              id: modelId,
+              name: typeof model.name === 'string' && model.name.trim() !== '' ? model.name.trim() : modelId,
+            }
+            if (typeof model.description === 'string' && model.description.trim() !== '') item.description = model.description.trim()
+            const reasoning = normalizeClientReasoning(model.reasoning)
+            if (reasoning) item.reasoning = reasoning
+            models.push(item)
+          }
+          if (models.length > 0) {
+            catalog.groups.push({
+              id,
+              name: typeof group.name === 'string' && group.name.trim() !== '' ? group.name.trim() : id,
+              models,
+            })
+          }
+        }
+      }
+      if (Array.isArray(data.failures)) {
+        const seenFailures = new Set()
+        for (const failure of data.failures) {
+          if (!failure || typeof failure !== 'object' || typeof failure.id !== 'string' || failure.id.trim() === '') continue
+          const id = failure.id.trim()
+          if (seenFailures.has(id)) continue
+          seenFailures.add(id)
+          catalog.failures.push({
+            id,
+            name: typeof failure.name === 'string' && failure.name.trim() !== '' ? failure.name.trim() : id,
+          })
+        }
+      }
+      return catalog
+    }
+
+    function encodeModelOptionValue(selection) {
+      if (!selection || typeof selection.provider !== 'string' || typeof selection.model !== 'string') return ''
+      return JSON.stringify([selection.provider, selection.model])
+    }
+
+    function parseModelOptionValue(value) {
+      if (typeof value !== 'string' || value === '') return null
+      try {
+        const parsed = JSON.parse(value)
+        if (Array.isArray(parsed) && parsed.length === 2
+          && typeof parsed[0] === 'string' && parsed[0] !== ''
+          && typeof parsed[1] === 'string' && parsed[1] !== '') {
+          return { provider: parsed[0], model: parsed[1] }
+        }
+      } catch {
+        // Ignore malformed option values and fall back to the default model.
+      }
+      return null
+    }
+
+    function normalizeStoredModelSelection(value) {
+      if (!value || typeof value !== 'object') return null
+      if (typeof value.provider !== 'string' || typeof value.model !== 'string') return null
+      const provider = value.provider.trim()
+      const model = value.model.trim()
+      if (provider === '' || model === '') return null
+      return { provider, model }
+    }
+
+    function readStoredModelSelection() {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return null
+        const raw = window.localStorage.getItem(AI_MODEL_STORAGE_KEY)
+        return raw ? normalizeStoredModelSelection(JSON.parse(raw)) : null
+      } catch {
+        return null
+      }
+    }
+
+    function writeStoredModelSelection(selection) {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return
+        if (selection) window.localStorage.setItem(AI_MODEL_STORAGE_KEY, JSON.stringify(selection))
+        else window.localStorage.removeItem(AI_MODEL_STORAGE_KEY)
+      } catch {
+        // The selection remains usable for this page even when storage is unavailable.
+      }
+    }
+
+    function normalizeStoredReasoningEffort(value) {
+      if (typeof value !== 'string') return null
+      const effort = value.trim()
+      if (effort === '' || effort.length > 100) return null
+      return effort
+    }
+
+    function readStoredReasoningEffort() {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return null
+        return normalizeStoredReasoningEffort(window.localStorage.getItem(AI_REASONING_STORAGE_KEY))
+      } catch {
+        return null
+      }
+    }
+
+    function writeStoredReasoningEffort(effort) {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return
+        const normalized = normalizeStoredReasoningEffort(effort)
+        if (normalized) window.localStorage.setItem(AI_REASONING_STORAGE_KEY, normalized)
+        else window.localStorage.removeItem(AI_REASONING_STORAGE_KEY)
+      } catch {
+        // The selection remains usable for this page even when storage is unavailable.
+      }
+    }
+
+    function findCatalogModel(catalog, selection) {
+      if (!catalog || !selection || typeof selection !== 'object'
+        || typeof selection.provider !== 'string' || typeof selection.model !== 'string') return null
+      for (const group of Array.isArray(catalog.groups) ? catalog.groups : []) {
+        if (!group || group.id !== selection.provider) continue
+        for (const model of Array.isArray(group.models) ? group.models : []) {
+          if (model && model.id === selection.model) {
+            return {
+              provider: group.id,
+              model: model.id,
+              name: typeof model.name === 'string' && model.name !== '' ? model.name : model.id,
+              description: typeof model.description === 'string' ? model.description : '',
+              reasoning: model.reasoning && typeof model.reasoning === 'object' ? model.reasoning : null,
+            }
+          }
+        }
+      }
+      return null
+    }
+
+    function hasModelInCatalog(catalog, selection) {
+      return findCatalogModel(catalog, selection) !== null
+    }
+
+    function modelDisplayName(catalog, selection) {
+      if (!selection || typeof selection.model !== 'string' || selection.model === '') return ''
+      const found = findCatalogModel(catalog, selection)
+      return found ? found.name : selection.model
+    }
+
+    function isPreferredDefaultModel(model) {
+      if (!model || typeof model.id !== 'string') return false
+      if (model.id.toLowerCase() === DEFAULT_AI_MODEL_ID) return true
+      const name = typeof model.name === 'string' ? model.name.toLowerCase() : ''
+      return /v4\.1[\s_-]*flash/.test(name) || name.replace(/[\s_-]+/g, '').includes('v4.1flash')
+    }
+
+    function defaultCatalogSelection(catalog) {
+      if (!catalog || !Array.isArray(catalog.groups)) return null
+      const candidates = []
+      for (const group of catalog.groups) {
+        if (!group || typeof group.id !== 'string' || !Array.isArray(group.models)) continue
+        for (const model of group.models) {
+          if (isPreferredDefaultModel(model)) candidates.push({ provider: group.id, model: model.id })
+        }
+      }
+      if (candidates.length > 0) {
+        if (catalog.default && candidates.some(item =>
+          item.provider === catalog.default.provider && item.model === catalog.default.model)) {
+          return { ...catalog.default }
+        }
+        for (const provider of ['deepseek-account', 'deepseek-official', 'deepseek']) {
+          const found = candidates.find(item => item.provider === provider)
+          if (found) return found
+        }
+        return candidates[0]
+      }
+      if (catalog.default) return { ...catalog.default }
+      for (const group of catalog.groups) {
+        if (group && Array.isArray(group.models) && group.models.length > 0) {
+          return { provider: group.id, model: group.models[0].id }
+        }
+      }
+      return null
+    }
+
+    function reasoningEfforts(model) {
+      return model && model.reasoning && Array.isArray(model.reasoning.efforts) ? model.reasoning.efforts : []
+    }
+
+    function resolveClientReasoningEffort(model, requested) {
+      const efforts = reasoningEfforts(model)
+      if (efforts.length === 0) return ''
+      const normalized = normalizeStoredReasoningEffort(requested)
+      if (normalized && efforts.some(effort => effort.id === normalized)) return normalized
+      if (efforts.some(effort => effort.id === DEFAULT_AI_EFFORT)) return DEFAULT_AI_EFFORT
+      const defaultEffort = model.reasoning && typeof model.reasoning.defaultEffort === 'string' ? model.reasoning.defaultEffort : ''
+      if (defaultEffort && efforts.some(effort => effort.id === defaultEffort)) return defaultEffort
+      if (efforts.some(effort => effort.id === 'off')) return 'off'
+      return efforts[0].id
+    }
+
+    function reasoningEffortDisplayName(model, effortId) {
+      if (typeof effortId !== 'string' || effortId === '') return ''
+      const found = reasoningEfforts(model).find(effort => effort.id === effortId)
+      return found ? found.name : effortId
     }
 
     function Icon({ name, size = 16, className }) {
@@ -1692,6 +1983,11 @@ window.__ModuleLoader__.load({
       const [saving, setSaving] = useState(false)
       const [confirmDelete, setConfirmDelete] = useState(false)
       const [toast, setToast] = useState('')
+      const [modelCatalog, setModelCatalog] = useState(() => normalizeClientModelCatalog(null))
+      const [modelLoading, setModelLoading] = useState(true)
+      const [modelError, setModelError] = useState(null)
+      const [selectedModel, setSelectedModel] = useState(() => readStoredModelSelection())
+      const [selectedEffort, setSelectedEffort] = useState(() => readStoredReasoningEffort())
       const [aiText, setAiText] = useState('')
       const [aiLoading, setAiLoading] = useState(false)
       const [aiError, setAiError] = useState('')
@@ -1706,6 +2002,12 @@ window.__ModuleLoader__.load({
       const [cleanupError, setCleanupError] = useState('')
       const [categories, setCategories] = useState([])
       const [conflictPrompt, setConflictPrompt] = useState(null)
+      const defaultSelection = defaultCatalogSelection(modelCatalog)
+      const effectiveModel = selectedModel && hasModelInCatalog(modelCatalog, selectedModel)
+        ? selectedModel
+        : (defaultSelection && hasModelInCatalog(modelCatalog, defaultSelection) ? defaultSelection : null)
+      const effectiveModelInfo = effectiveModel ? findCatalogModel(modelCatalog, effectiveModel) : null
+      const effectiveEffort = resolveClientReasoningEffort(effectiveModelInfo, selectedEffort)
 
       const mountedRef = useRef(true)
       const didLoadRef = useRef(false)
@@ -1714,6 +2016,7 @@ window.__ModuleLoader__.load({
       const aiBusyRef = useRef(false)
       const applyingRef = useRef(false)
       const cleanupBusyRef = useRef(false)
+      const modelSeqRef = useRef(0)
       const toastTimerRef = useRef(null)
       const scrolledRef = useRef(false)
       const scrollRef = useRef(null)
@@ -1786,9 +2089,34 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
+      const loadModels = useCallback(async () => {
+        const seq = ++modelSeqRef.current
+        setModelLoading(true)
+        try {
+          const data = await apiRequest('models', { method: 'GET' })
+          if (!mountedRef.current || seq !== modelSeqRef.current) return
+          const catalog = normalizeClientModelCatalog(data)
+          setModelCatalog(catalog)
+          setModelError(null)
+          setSelectedModel(current => {
+            if (current && !hasModelInCatalog(catalog, current)) {
+              writeStoredModelSelection(null)
+              return null
+            }
+            return current
+          })
+        } catch (error) {
+          if (!mountedRef.current || seq !== modelSeqRef.current) return
+          setModelError(error)
+        } finally {
+          if (seq === modelSeqRef.current && mountedRef.current) setModelLoading(false)
+        }
+      }, [])
+
       useEffect(() => {
         mountedRef.current = true
         void load(false)
+        void loadModels()
         const clock = setInterval(() => setNow(new Date()), 30000)
         const poll = setInterval(() => {
           if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void load(true)
@@ -1797,6 +2125,7 @@ window.__ModuleLoader__.load({
           if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
             setNow(new Date())
             void load(true)
+            void loadModels()
           }
         }
         window.addEventListener('focus', onWake)
@@ -1808,7 +2137,7 @@ window.__ModuleLoader__.load({
           window.removeEventListener('focus', onWake)
           if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onWake)
         }
-      }, [load])
+      }, [load, loadModels])
 
       useEffect(() => () => {
         if (toastTimerRef.current) clearTimeout(toastTimerRef.current)
@@ -2238,6 +2567,24 @@ window.__ModuleLoader__.load({
         }
       }
 
+      function chooseModel(value) {
+        const parsed = parseModelOptionValue(value)
+        const next = parsed && hasModelInCatalog(modelCatalog, parsed) ? parsed : null
+        setSelectedModel(next)
+        writeStoredModelSelection(next)
+        if (aiError) setAiError('')
+      }
+
+      function chooseEffort(value) {
+        const normalized = normalizeStoredReasoningEffort(value)
+        if (!normalized) return
+        const efforts = reasoningEfforts(effectiveModelInfo)
+        if (!efforts.some(effort => effort.id === normalized)) return
+        setSelectedEffort(normalized)
+        writeStoredReasoningEffort(normalized)
+        if (aiError) setAiError('')
+      }
+
       async function runAiPlan() {
         if (aiBusyRef.current) return
         const text = aiText.trim()
@@ -2264,6 +2611,8 @@ window.__ModuleLoader__.load({
               nowText: current.toLocaleString('zh-CN', { hour12: false }),
               timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
               offsetMinutes: current.getTimezoneOffset(),
+              ...(effectiveModel ? { model: effectiveModel } : {}),
+              ...(effectiveEffort ? { reasoningEffort: effectiveEffort } : {}),
             }),
           })
           if (controller.signal.aborted) return
@@ -2285,7 +2634,10 @@ window.__ModuleLoader__.load({
           setWarningsExpanded(false)
         } catch (error) {
           if (controller.signal.aborted || (error && error.name === 'AbortError')) setAiError('')
-          else setAiError(errorDisplay(t, error, isZh))
+          else {
+            setAiError(errorDisplay(t, error, isZh))
+            if (error && (error.code === 'AI_MODEL_UNAVAILABLE' || error.code === 'AI_REASONING_EFFORT_UNAVAILABLE')) void loadModels()
+          }
         } finally {
           if (aiAbortRef.current === controller) aiAbortRef.current = null
           aiBusyRef.current = false
@@ -2653,6 +3005,16 @@ window.__ModuleLoader__.load({
         const planBusy = aiLoading || aiApplying || cleanupOpen
         const planError = aiPlan && aiError ? aiError : ''
         const generationError = !aiPlan && aiError ? aiError : ''
+        const modelSelectValue = effectiveModel ? encodeModelOptionValue(effectiveModel) : ''
+        const modelFailureNames = modelCatalog.failures.map(failure => failure.name).join(isZh ? '、' : ', ')
+        const effortOptions = reasoningEfforts(effectiveModelInfo)
+        const noReasoningSupport = !modelLoading && !modelError && modelCatalog.groups.length > 0
+          && effectiveModelInfo !== null && effortOptions.length === 0
+        const modelPlaceholder = modelLoading
+          ? t('正在加载模型列表…')
+          : modelError
+            ? t('暂无可用模型')
+            : t('模型列表为空，将使用 DSH 默认模型。')
         return h('section', { className: 'pc-panel', 'aria-label': t('AI 智能排程') },
           h('div', { className: 'pc-panel-head' },
             h('div', { className: 'pc-panel-title-wrap' },
@@ -2670,6 +3032,59 @@ window.__ModuleLoader__.load({
                   disabled: planBusy,
                   onClick: () => { setAiText(''); setAiError('') },
                 }, t('清空')) : null),
+              h('div', { className: 'pc-model-fields' },
+                h('div', { className: 'pc-model-field' },
+                  h('label', { className: 'pc-model-label', htmlFor: 'pc-ai-model' }, t('模型')),
+                  h('select', {
+                    id: 'pc-ai-model',
+                    className: 'pc-select pc-model-select',
+                    value: modelSelectValue,
+                    disabled: planBusy || modelLoading || modelCatalog.groups.length === 0,
+                    'aria-label': t('AI 解析模型'),
+                    onChange: event => chooseModel(event.target.value),
+                  },
+                  modelCatalog.groups.length === 0 ? h('option', { value: '' }, modelPlaceholder) : null,
+                  modelCatalog.groups.map(group => h('optgroup', { key: group.id, label: group.name },
+                    group.models.map(model => h('option', {
+                      key: `${group.id}:${model.id}`,
+                      value: encodeModelOptionValue({ provider: group.id, model: model.id }),
+                      title: model.description || undefined,
+                    }, model.name))))),
+                h('div', { className: 'pc-model-field' },
+                  h('label', { className: 'pc-model-label', htmlFor: 'pc-ai-reasoning' }, t('思考强度')),
+                  h('select', {
+                    id: 'pc-ai-reasoning',
+                    className: 'pc-select pc-model-select pc-reasoning-select',
+                    value: effectiveEffort,
+                    disabled: planBusy || modelLoading || modelCatalog.groups.length === 0 || effortOptions.length === 0,
+                    'aria-label': t('AI 思考强度'),
+                    onChange: event => chooseEffort(event.target.value),
+                  }, effortOptions.map(effort => h('option', {
+                    key: effort.id,
+                    value: effort.id,
+                    title: effort.description || undefined,
+                  }, effort.name))))),
+                modelLoading
+                  ? h('div', { className: 'pc-model-note', role: 'status' },
+                      h('span', { className: 'pc-spinner pc-spinner--sm' }),
+                      h('span', null, t('正在加载模型列表…')))
+                  : modelError
+                    ? h('div', { className: 'pc-model-note pc-model-note--error', role: 'alert' },
+                        h('span', null, t('无法加载模型列表：{error}', { error: errorDisplay(t, modelError, isZh) })),
+                        h('button', {
+                          type: 'button',
+                          className: 'pc-model-retry',
+                          disabled: planBusy,
+                          onClick: () => { void loadModels() },
+                        }, t('重试')))
+                    : modelCatalog.groups.length === 0
+                      ? h('div', { className: 'pc-model-note' }, t('模型列表为空，将使用 DSH 默认模型。'))
+                      : modelCatalog.failures.length > 0
+                        ? h('div', { className: 'pc-model-note' }, t('部分模型提供方暂不可用：{providers}', { providers: modelFailureNames }))
+                        : null),
+              noReasoningSupport
+                ? h('div', { className: 'pc-model-note' }, t('该模型不支持调整思考强度'))
+                : null,
               h('textarea', {
                 className: 'pc-textarea',
                 rows: 3,
@@ -2715,7 +3130,19 @@ window.__ModuleLoader__.load({
                     h(Icon, { name: 'sparkles', size: 13 }),
                     h('span', null, t('AI 建议'))),
                   aiPlan.summary ? h('p', { className: 'pc-plan-summary' }, aiPlan.summary) : null,
-                  aiPlan.meta && aiPlan.meta.model ? h('div', { className: 'pc-plan-model' }, t('由 {model} 生成', { model: aiPlan.meta.model })) : null),
+                  aiPlan.meta && aiPlan.meta.model
+                    ? h('div', { className: 'pc-plan-model' }, aiPlan.meta.reasoningEffort
+                        ? t('由 {model} 生成 · 思考强度 {effort}', {
+                            model: modelDisplayName(modelCatalog, { provider: aiPlan.meta.provider, model: aiPlan.meta.model }),
+                            effort: reasoningEffortDisplayName(
+                              findCatalogModel(modelCatalog, { provider: aiPlan.meta.provider, model: aiPlan.meta.model }),
+                              aiPlan.meta.reasoningEffort,
+                            ),
+                          })
+                        : t('由 {model} 生成', {
+                            model: modelDisplayName(modelCatalog, { provider: aiPlan.meta.provider, model: aiPlan.meta.model }),
+                          }))
+                    : null),
                 h('span', { className: 'pc-plan-count' }, t('{count} 项建议', { count: proposals.length }))),
               aiPlan.warnings.length > 0 ? h('div', { className: 'pc-warnings' },
                 h('div', { className: 'pc-warnings-head' },

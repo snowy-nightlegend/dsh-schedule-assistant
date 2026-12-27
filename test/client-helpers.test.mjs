@@ -72,6 +72,68 @@ vm.runInContext(
 )
 const { blockingConflictsFor } = conflictSandbox.conflictApi
 
+const modelSandbox = {}
+const modelStorage = new Map()
+const modelStorageApi = {
+  getItem: key => modelStorage.has(key) ? modelStorage.get(key) : null,
+  setItem: (key, value) => { modelStorage.set(key, String(value)) },
+  removeItem: key => { modelStorage.delete(key) },
+}
+modelSandbox.window = { localStorage: modelStorageApi }
+vm.createContext(modelSandbox)
+vm.runInContext(
+  [
+    readConst('AI_MODEL_STORAGE_KEY'),
+    readConst('AI_REASONING_STORAGE_KEY'),
+    readConst('DEFAULT_AI_MODEL_ID'),
+    readConst('DEFAULT_AI_EFFORT'),
+    readFunction('normalizeClientReasoning'),
+    readFunction('normalizeClientModelCatalog'),
+    readFunction('encodeModelOptionValue'),
+    readFunction('parseModelOptionValue'),
+    readFunction('normalizeStoredModelSelection'),
+    readFunction('readStoredModelSelection'),
+    readFunction('writeStoredModelSelection'),
+    readFunction('normalizeStoredReasoningEffort'),
+    readFunction('readStoredReasoningEffort'),
+    readFunction('writeStoredReasoningEffort'),
+    readFunction('findCatalogModel'),
+    readFunction('hasModelInCatalog'),
+    readFunction('modelDisplayName'),
+    readFunction('isPreferredDefaultModel'),
+    readFunction('defaultCatalogSelection'),
+    readFunction('reasoningEfforts'),
+    readFunction('resolveClientReasoningEffort'),
+    readFunction('reasoningEffortDisplayName'),
+    'this.modelApi = { AI_MODEL_STORAGE_KEY, AI_REASONING_STORAGE_KEY, DEFAULT_AI_MODEL_ID, DEFAULT_AI_EFFORT, normalizeClientReasoning, normalizeClientModelCatalog, encodeModelOptionValue, parseModelOptionValue, normalizeStoredModelSelection, readStoredModelSelection, writeStoredModelSelection, normalizeStoredReasoningEffort, readStoredReasoningEffort, writeStoredReasoningEffort, findCatalogModel, hasModelInCatalog, modelDisplayName, isPreferredDefaultModel, defaultCatalogSelection, reasoningEfforts, resolveClientReasoningEffort, reasoningEffortDisplayName }',
+  ].join('\n'),
+  modelSandbox,
+)
+const {
+  AI_MODEL_STORAGE_KEY,
+  AI_REASONING_STORAGE_KEY,
+  DEFAULT_AI_MODEL_ID,
+  DEFAULT_AI_EFFORT,
+  normalizeClientReasoning,
+  normalizeClientModelCatalog,
+  encodeModelOptionValue,
+  parseModelOptionValue,
+  normalizeStoredModelSelection,
+  readStoredModelSelection,
+  writeStoredModelSelection,
+  normalizeStoredReasoningEffort,
+  readStoredReasoningEffort,
+  writeStoredReasoningEffort,
+  findCatalogModel,
+  hasModelInCatalog,
+  modelDisplayName,
+  isPreferredDefaultModel,
+  defaultCatalogSelection,
+  reasoningEfforts,
+  resolveClientReasoningEffort,
+  reasoningEffortDisplayName,
+} = modelSandbox.modelApi
+
 test('client date-jump validation accepts real dates, normalizes zero padding and rejects impossible dates', () => {
   assert.equal(dateKeyFromJumpFields('2026', '12', '1'), '2026-12-01')
   assert.equal(dateKeyFromJumpFields('2024', '02', '29'), '2024-02-29')
@@ -172,4 +234,220 @@ test('client blocking-conflict helper mirrors allowConflict and half-open interv
   assert.deepEqual(blockingConflictsFor({ ...candidate, start: '10:00', end: '11:00' }, events).map(item => item.id), ['b'])
   assert.equal(blockingConflictsFor(candidate, events).some(item => item.id === 'c' || item.id === 'd'), false)
   assert.equal(blockingConflictsFor({ ...candidate, start: 'bad' }, events).length, 0)
+})
+
+test('client model catalog helpers sanitize groups, dedupe models and ignore malformed entries', () => {
+  const catalog = normalizeClientModelCatalog({
+    default: { provider: ' p1 ', model: ' m2 ' },
+    groups: [
+      {
+        id: 'p1',
+        name: 'Provider One',
+        models: [
+          { id: 'm1', name: 'Model One', description: 'Fast' },
+          { id: 'm2' },
+          { id: 'm1', name: 'Duplicate' },
+          { id: '' },
+          null,
+        ],
+      },
+      { id: 'p2', models: [] },
+      { id: 'p3', name: 'P3', models: ['bad', { id: 'm3' }] },
+      null,
+    ],
+    failures: [
+      { id: 'p4', name: 'P4', message: 'internal details' },
+      { id: 'p4', name: 'Duplicate' },
+      null,
+    ],
+  })
+  assert.deepEqual(JSON.parse(JSON.stringify(catalog)), {
+    default: { provider: 'p1', model: 'm2' },
+    groups: [
+      {
+        id: 'p1',
+        name: 'Provider One',
+        models: [
+          { id: 'm1', name: 'Model One', description: 'Fast' },
+          { id: 'm2', name: 'm2' },
+        ],
+      },
+      { id: 'p3', name: 'P3', models: [{ id: 'm3', name: 'm3' }] },
+    ],
+    failures: [{ id: 'p4', name: 'P4' }],
+  })
+  assert.deepEqual(JSON.parse(JSON.stringify(normalizeClientModelCatalog(null))), { default: null, groups: [], failures: [] })
+  assert.equal(findCatalogModel(catalog, { provider: 'p3', model: 'm3' }).name, 'm3')
+  assert.equal(hasModelInCatalog(catalog, { provider: 'p1', model: 'm2' }), true)
+  assert.equal(hasModelInCatalog(catalog, { provider: 'p1', model: 'm3' }), false)
+  assert.equal(modelDisplayName(catalog, { provider: 'p1', model: 'm1' }), 'Model One')
+  assert.equal(modelDisplayName(catalog, { provider: 'gone', model: 'm9' }), 'm9')
+  assert.equal(modelDisplayName(catalog, null), '')
+})
+
+test('client model option helpers round-trip selections and reject malformed input', () => {
+  const selection = { provider: 'p1', model: 'm1:chat' }
+  const value = encodeModelOptionValue(selection)
+  assert.equal(typeof value, 'string')
+  assert.deepEqual(JSON.parse(JSON.stringify(parseModelOptionValue(value))), selection)
+  assert.equal(encodeModelOptionValue(null), '')
+  for (const input of ['', 'not json', '{}', '["p1"]', '["p1", ""]', '[1, "m1"]', null]) {
+    assert.equal(parseModelOptionValue(input), null)
+  }
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(normalizeStoredModelSelection({ provider: ' p1 ', model: ' m1 ' }))),
+    { provider: 'p1', model: 'm1' },
+  )
+  assert.equal(normalizeStoredModelSelection({ provider: ' ', model: 'm1' }), null)
+  assert.equal(normalizeStoredModelSelection('p1/m1'), null)
+})
+
+test('client reasoning helpers sanitize efforts, pick the preferred default and persist the selection', () => {
+  assert.equal(DEFAULT_AI_MODEL_ID, 'deepseek-flash')
+  assert.equal(DEFAULT_AI_EFFORT, 'low')
+  assert.equal(normalizeClientReasoning(null), null)
+  assert.equal(normalizeClientReasoning({ efforts: [] }), null)
+  assert.equal(normalizeClientReasoning({ efforts: 'bad' }), null)
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(normalizeClientReasoning({
+      efforts: [
+        { id: ' low ', name: ' Low ' },
+        { id: 'low', name: 'Duplicate' },
+        { id: '', name: 'Invalid' },
+        null,
+        { id: 'high', description: ' More thinking ' },
+        { id: 'x'.repeat(101) },
+      ],
+      defaultEffort: 'missing',
+    }))),
+    {
+      efforts: [
+        { id: 'low', name: 'Low' },
+        { id: 'high', name: 'high', description: 'More thinking' },
+      ],
+    },
+  )
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(normalizeClientReasoning({
+      efforts: [{ id: 'low' }, { id: 'high' }],
+      defaultEffort: ' high ',
+    }))),
+    { efforts: [{ id: 'low', name: 'low' }, { id: 'high', name: 'high' }], defaultEffort: 'high' },
+  )
+
+  const deepseekReasoning = {
+    efforts: [
+      { id: 'off', name: 'Off' },
+      { id: 'low', name: 'Low' },
+      { id: 'high', name: 'High' },
+      { id: 'max', name: 'Max' },
+    ],
+    defaultEffort: 'high',
+  }
+  const catalog = normalizeClientModelCatalog({
+    default: { provider: 'deepseek-account', model: 'deepseek-v4-pro' },
+    groups: [
+      {
+        id: 'deepseek-account',
+        name: 'DeepSeek',
+        models: [
+          { id: 'deepseek-v4-pro', name: 'DeepSeek-V4-Pro', reasoning: deepseekReasoning },
+          { id: 'custom-flash', name: 'DeepSeek-V4.1-Flash', reasoning: deepseekReasoning },
+          { id: 'plain', name: 'Plain' },
+        ],
+      },
+    ],
+    failures: [],
+  })
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(findCatalogModel(catalog, { provider: 'deepseek-account', model: 'custom-flash' }).reasoning)),
+    deepseekReasoning,
+  )
+  assert.equal(findCatalogModel(catalog, { provider: 'deepseek-account', model: 'plain' }).reasoning, null)
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(defaultCatalogSelection(catalog))),
+    { provider: 'deepseek-account', model: 'custom-flash' },
+  )
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(defaultCatalogSelection({
+      default: { provider: 'p', model: 'flash' },
+      groups: [{ id: 'p', name: 'P', models: [{ id: 'flash', name: 'DeepSeek-V4.1-Flash' }] }],
+    }))),
+    { provider: 'p', model: 'flash' },
+  )
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(defaultCatalogSelection({
+      default: { provider: 'p', model: 'm1' },
+      groups: [{ id: 'p', name: 'P', models: [{ id: 'm1', name: 'M1' }] }],
+    }))),
+    { provider: 'p', model: 'm1' },
+  )
+  assert.equal(defaultCatalogSelection({ default: null, groups: [] }), null)
+
+  const preferred = findCatalogModel(catalog, { provider: 'deepseek-account', model: 'custom-flash' })
+  const plain = findCatalogModel(catalog, { provider: 'deepseek-account', model: 'plain' })
+  const limited = { id: 'limited', name: 'Limited', reasoning: { efforts: [{ id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }], defaultEffort: 'high' } }
+  const firstOnly = { id: 'first', name: 'First', reasoning: { efforts: [{ id: 'medium', name: 'Medium' }, { id: 'high', name: 'High' }] } }
+  assert.equal(reasoningEfforts(preferred).length, 4)
+  assert.deepEqual(JSON.parse(JSON.stringify(reasoningEfforts(plain))), [])
+  assert.equal(resolveClientReasoningEffort(preferred, null), 'low')
+  assert.equal(resolveClientReasoningEffort(preferred, 'high'), 'high')
+  assert.equal(resolveClientReasoningEffort(preferred, 'unsupported'), 'low')
+  assert.equal(resolveClientReasoningEffort(limited, 'low'), 'high')
+  assert.equal(resolveClientReasoningEffort(limited, 'medium'), 'medium')
+  assert.equal(resolveClientReasoningEffort(firstOnly, null), 'medium')
+  assert.equal(resolveClientReasoningEffort(plain, 'high'), '')
+  assert.equal(reasoningEffortDisplayName(preferred, 'low'), 'Low')
+  assert.equal(reasoningEffortDisplayName(preferred, 'missing'), 'missing')
+  assert.equal(reasoningEffortDisplayName(plain, 'low'), 'low')
+
+  modelStorage.clear()
+  assert.equal(readStoredReasoningEffort(), null)
+  writeStoredReasoningEffort(' high ')
+  assert.equal(modelStorage.get(AI_REASONING_STORAGE_KEY), 'high')
+  assert.equal(readStoredReasoningEffort(), 'high')
+  writeStoredReasoningEffort('   ')
+  assert.equal(modelStorage.has(AI_REASONING_STORAGE_KEY), false)
+  assert.equal(normalizeStoredReasoningEffort('x'.repeat(101)), null)
+  assert.equal(normalizeStoredReasoningEffort(12), null)
+})
+
+test('client model selection persistence tolerates missing or broken storage', () => {
+  modelStorage.clear()
+  assert.equal(readStoredModelSelection(), null)
+  writeStoredModelSelection({ provider: 'p2', model: 'm2' })
+  assert.equal(modelStorage.get(AI_MODEL_STORAGE_KEY), '{"provider":"p2","model":"m2"}')
+  assert.deepEqual(JSON.parse(JSON.stringify(readStoredModelSelection())), { provider: 'p2', model: 'm2' })
+  modelStorage.set(AI_MODEL_STORAGE_KEY, '{broken')
+  assert.equal(readStoredModelSelection(), null)
+  writeStoredModelSelection(null)
+  assert.equal(modelStorage.has(AI_MODEL_STORAGE_KEY), false)
+
+  const previousWindow = modelSandbox.window
+  modelSandbox.window = {
+    localStorage: {
+      getItem() { throw new Error('blocked') },
+      setItem() { throw new Error('blocked') },
+      removeItem() { throw new Error('blocked') },
+    },
+  }
+  try {
+    assert.equal(readStoredModelSelection(), null)
+    assert.doesNotThrow(() => writeStoredModelSelection({ provider: 'p1', model: 'm1' }))
+    assert.doesNotThrow(() => writeStoredModelSelection(null))
+  } finally {
+    modelSandbox.window = previousWindow
+  }
+})
+
+test('AI panel loads the model catalog, renders grouped options and submits the chosen model', () => {
+  assert.match(source, /apiRequest\('models'/)
+  assert.match(source, /modelCatalog\.groups\.map\(group => h\('optgroup'/)
+  assert.match(source, /id: 'pc-ai-model'/)
+  assert.match(source, /id: 'pc-ai-reasoning'/)
+  assert.match(source, /DEFAULT_AI_EFFORT = 'low'/)
+  assert.match(source, /reasoningEffort: effectiveEffort/)
+  assert.match(source, /AI_REASONING_EFFORT_UNAVAILABLE: '所选思考强度不可用，请重新选择。'/)
+  assert.match(source, /\.\.\.\(effectiveModel \? \{ model: effectiveModel \} : \{\}\)/)
+  assert.match(source, /AI_MODEL_UNAVAILABLE: '所选模型已不可用，请重新选择模型。'/)
 })

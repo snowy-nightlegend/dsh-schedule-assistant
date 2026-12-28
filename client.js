@@ -9,6 +9,9 @@ window.__ModuleLoader__.load({
     const API = 'api/personal-calendar'
     const AI_MODEL_STORAGE_KEY = 'dsh-schedule-assistant:ai-model'
     const AI_REASONING_STORAGE_KEY = 'dsh-schedule-assistant:ai-reasoning-effort'
+    const WEEK_LAYOUT_STORAGE_KEY = 'dsh-schedule-assistant:week-layout'
+    const DEFAULT_WEEK_LAYOUT = 'natural-week'
+    const PREFERENCES_EVENT = 'dsh-schedule-assistant:preferences-changed'
     const DEFAULT_AI_MODEL_ID = 'deepseek-flash'
     const DEFAULT_AI_EFFORT = 'low'
     const HOUR_HEIGHT = 70
@@ -108,8 +111,8 @@ window.__ModuleLoader__.load({
       "无法加载模型列表：{error}": "无法加载模型列表：{error}",
       "模型列表为空，将使用 DSH 默认模型。": "模型列表为空，将使用 DSH 默认模型。",
       "部分模型提供方暂不可用：{providers}": "部分模型提供方暂不可用：{providers}",
-      "所选模型已不可用，请重新选择模型。": "所选模型已不可用，请重新选择模型。",
-      "所选思考强度不可用，请重新选择。": "所选思考强度不可用，请重新选择。",
+      "所选模型已不可用，请重新选择模型。": "所选模型已不可用，请前往设置 → 个人日程重新选择模型。",
+      "所选思考强度不可用，请重新选择。": "所选思考强度不可用，请前往设置 → 个人日程重新选择。",
       "清空": "清空",
       "试试这些": "试试这些",
       "明天上午 9 点项目评审 1 小时，下午 2 点写周报，晚上 7 点健身 1 小时": "明天上午 9 点项目评审 1 小时，下午 2 点写周报，晚上 7 点健身 1 小时",
@@ -209,6 +212,20 @@ window.__ModuleLoader__.load({
       "仍然保存": "仍然保存",
       "提示：为相关日程开启「允许时间冲突」后，不再弹出此提醒。": "提示：为相关日程开启「允许时间冲突」后，不再弹出此提醒。",
       "所选时间与已有日程时间重叠，请确认后再保存。": "所选时间与已有日程时间重叠，请确认后再保存。",
+      "个人日程设置": "个人日程设置",
+      "在这里调整 AI 智能排程与周视图的显示方式。": "在这里调整 AI 智能排程与周视图的显示方式。",
+      "选择 AI 解析日程时使用的模型与思考强度，设置会自动保存并立即生效。": "选择 AI 解析日程时使用的模型与思考强度，设置会自动保存并立即生效。",
+      "思考强度默认 Low；不支持调整思考强度的模型不会发送该参数。": "思考强度默认 Low；不支持调整思考强度的模型不会发送该参数。",
+      "周视图排布": "周视图排布",
+      "选择个人日程周视图的排布方式，设置会自动保存并立即生效。": "选择个人日程周视图的排布方式，设置会自动保存并立即生效。",
+      "固定当天为第一列": "固定当天为第一列",
+      "周视图从今天开始，依次显示今天和之后的 6 天。": "周视图从今天开始，依次显示今天和之后的 6 天。",
+      "固定当天为第二列": "固定当天为第二列",
+      "今天固定显示在第二列，前一天显示在第一列，之后显示余下 5 天。": "今天固定显示在第二列，前一天显示在第一列，之后显示余下 5 天。",
+      "按自然周排布": "按自然周排布",
+      "按周一至周日的自然周显示。": "按周一至周日的自然周显示。",
+      "默认": "默认",
+      "更改后个人日程的周视图会立即更新。": "更改后个人日程的周视图会立即更新。",
     }
 
     const DICT_EN = {
@@ -285,8 +302,8 @@ window.__ModuleLoader__.load({
       "无法加载模型列表：{error}": "Could not load models: {error}",
       "模型列表为空，将使用 DSH 默认模型。": "No models are listed; the DSH default model will be used.",
       "部分模型提供方暂不可用：{providers}": "Some model providers are unavailable: {providers}",
-      "所选模型已不可用，请重新选择模型。": "The selected model is no longer available. Please choose another model.",
-      "所选思考强度不可用，请重新选择。": "The selected thinking effort is not available. Please choose another.",
+      "所选模型已不可用，请重新选择模型。": "The selected model is no longer available. Choose another model in Settings → Schedule Assistant.",
+      "所选思考强度不可用，请重新选择。": "The selected thinking effort is not available. Choose another in Settings → Schedule Assistant.",
       "清空": "Clear",
       "试试这些": "TRY AN EXAMPLE",
       "明天上午 9 点项目评审 1 小时，下午 2 点写周报，晚上 7 点健身 1 小时": "Tomorrow 9am project review for 1 hour, 2pm weekly report, 7pm workout for 1 hour",
@@ -386,6 +403,20 @@ window.__ModuleLoader__.load({
       "仍然保存": "Save anyway",
       "提示：为相关日程开启「允许时间冲突」后，不再弹出此提醒。": "Tip: turn on “Allow time conflicts” for the related event to stop this reminder.",
       "所选时间与已有日程时间重叠，请确认后再保存。": "This time overlaps an existing event. Confirm before saving.",
+      "个人日程设置": "Schedule Assistant settings",
+      "在这里调整 AI 智能排程与周视图的显示方式。": "Choose how AI planning works and how the week view is arranged.",
+      "选择 AI 解析日程时使用的模型与思考强度，设置会自动保存并立即生效。": "Choose the model and thinking effort used for AI planning. Changes are saved automatically and apply immediately.",
+      "思考强度默认 Low；不支持调整思考强度的模型不会发送该参数。": "Thinking effort defaults to Low. Models without thinking effort selection won't receive this parameter.",
+      "周视图排布": "Week view layout",
+      "选择个人日程周视图的排布方式，设置会自动保存并立即生效。": "Choose how the week view is arranged. Changes are saved automatically and apply immediately.",
+      "固定当天为第一列": "Pin today in the first column",
+      "周视图从今天开始，依次显示今天和之后的 6 天。": "The week view starts with today and shows today plus the next 6 days.",
+      "固定当天为第二列": "Pin today in the second column",
+      "今天固定显示在第二列，前一天显示在第一列，之后显示余下 5 天。": "Today always appears in the second column, with the previous day first and the next 5 days after it.",
+      "按自然周排布": "Natural week",
+      "按周一至周日的自然周显示。": "Show Monday through Sunday as a natural week.",
+      "默认": "Default",
+      "更改后个人日程的周视图会立即更新。": "The week view in Schedule Assistant updates immediately after a change.",
     }
 
     const CSS = `
@@ -716,6 +747,40 @@ window.__ModuleLoader__.load({
 .pc-grid-scroll::-webkit-scrollbar, .pc-month-scroll::-webkit-scrollbar, .pc-side::-webkit-scrollbar, .pc-modal::-webkit-scrollbar { width: 8px; height: 8px; }
 .pc-grid-scroll::-webkit-scrollbar-thumb, .pc-month-scroll::-webkit-scrollbar-thumb, .pc-side::-webkit-scrollbar-thumb, .pc-modal::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 999px; background: var(--dsw-alias-border-l2); background-clip: padding-box; }
 .pc-grid-scroll::-webkit-scrollbar-track, .pc-month-scroll::-webkit-scrollbar-track, .pc-side::-webkit-scrollbar-track, .pc-modal::-webkit-scrollbar-track { background: transparent; }
+.pc-settings { box-sizing: border-box; width: 100%; height: 100%; overflow-y: auto; padding: 26px 30px 44px; color: var(--dsw-alias-label-primary); font-family: inherit; scrollbar-width: thin; scrollbar-color: var(--dsw-alias-border-l2) transparent; }
+.pc-settings *, .pc-settings *::before, .pc-settings *::after { box-sizing: border-box; }
+.pc-settings-inner { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 760px; margin: 0 auto; }
+.pc-settings-header { display: flex; align-items: center; gap: 12px; }
+.pc-settings-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 42px; height: 42px; border-radius: 13px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); color: var(--dsw-alias-brand-primary); }
+.pc-settings-title { margin: 0; font-size: 23px; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; }
+.pc-settings-sub { margin: 3px 0 0; color: var(--dsw-alias-label-secondary); font-size: 14px; line-height: 1.55; }
+.pc-settings-card { display: flex; flex-direction: column; gap: 15px; padding: 20px 22px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 16px; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 10px 28px color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent); }
+.pc-settings-card-head { display: flex; flex-direction: column; gap: 4px; }
+.pc-settings-card-title { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.4; }
+.pc-settings-card-desc { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 14px; line-height: 1.6; }
+.pc-settings-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, 220px); gap: 12px; align-items: start; }
+.pc-settings-fields .pc-model-field { min-width: 0; }
+.pc-settings .pc-model-select { min-height: 42px; padding: 8px 11px; background: var(--dsw-alias-bg-base); font-size: 15px; }
+.pc-settings-notes { display: flex; flex-direction: column; gap: 6px; }
+.pc-settings-layouts { display: flex; flex-direction: column; gap: 10px; }
+.pc-settings-layout { position: relative; display: flex; align-items: flex-start; gap: 11px; padding: 13px 14px; border: 1px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-bg-base); cursor: pointer; transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
+.pc-settings-layout:hover { border-color: var(--dsw-alias-border-l2); }
+.pc-settings-layout--active { border-color: var(--dsw-alias-brand-primary); background: color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, var(--dsw-alias-bg-base)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--dsw-alias-brand-primary) 35%, transparent); }
+.pc-settings-layout input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+.pc-settings-layout-radio { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 18px; height: 18px; margin-top: 2px; border: 1.5px solid var(--dsw-alias-border-l2); border-radius: 50%; background: transparent; color: transparent; }
+.pc-settings-layout--active .pc-settings-layout-radio { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-brand-primary); }
+.pc-settings-layout-radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.pc-settings-layout input:focus-visible + .pc-settings-layout-radio { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; }
+.pc-settings-layout-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pc-settings-layout-title { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; color: var(--dsw-alias-label-primary); font-size: 15px; font-weight: 650; line-height: 1.45; }
+.pc-settings-layout-desc { color: var(--dsw-alias-label-secondary); font-size: 13.5px; line-height: 1.55; }
+.pc-settings-tag { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-secondary); font-size: 12px; font-weight: 600; line-height: 1.5; }
+.pc-settings-foot { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.5; }
+@media (max-width: 680px) {
+  .pc-settings { padding: 18px 14px 32px; }
+  .pc-settings-card { padding: 16px; }
+  .pc-settings-fields { grid-template-columns: 1fr; }
+}
 @keyframes pc-spin { to { transform: rotate(360deg); } }
 @keyframes pc-slide { from { left: -40%; } to { left: 105%; } }
 @keyframes pc-toast-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translate(-50%, 0); } }
@@ -1181,6 +1246,11 @@ window.__ModuleLoader__.load({
       return null
     }
 
+    function notifyPreferencesChanged() {
+      if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function' || typeof Event !== 'function') return
+      window.dispatchEvent(new Event(PREFERENCES_EVENT))
+    }
+
     function normalizeStoredModelSelection(value) {
       if (!value || typeof value !== 'object') return null
       if (typeof value.provider !== 'string' || typeof value.model !== 'string') return null
@@ -1207,7 +1277,9 @@ window.__ModuleLoader__.load({
         else window.localStorage.removeItem(AI_MODEL_STORAGE_KEY)
       } catch {
         // The selection remains usable for this page even when storage is unavailable.
+        return
       }
+      notifyPreferencesChanged()
     }
 
     function normalizeStoredReasoningEffort(value) {
@@ -1234,7 +1306,45 @@ window.__ModuleLoader__.load({
         else window.localStorage.removeItem(AI_REASONING_STORAGE_KEY)
       } catch {
         // The selection remains usable for this page even when storage is unavailable.
+        return
       }
+      notifyPreferencesChanged()
+    }
+
+    function normalizeWeekLayout(value) {
+      return value === 'today-first' || value === 'today-second' || value === 'natural-week'
+        ? value
+        : DEFAULT_WEEK_LAYOUT
+    }
+
+    function readStoredWeekLayout() {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return DEFAULT_WEEK_LAYOUT
+        return normalizeWeekLayout(window.localStorage.getItem(WEEK_LAYOUT_STORAGE_KEY))
+      } catch {
+        return DEFAULT_WEEK_LAYOUT
+      }
+    }
+
+    function writeStoredWeekLayout(value) {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return
+        window.localStorage.setItem(WEEK_LAYOUT_STORAGE_KEY, normalizeWeekLayout(value))
+      } catch {
+        // The layout remains usable for this page even when storage is unavailable.
+        return
+      }
+      notifyPreferencesChanged()
+    }
+
+    function weekLayoutDays(anchorDate, weekLayout) {
+      const layout = normalizeWeekLayout(weekLayout)
+      const start = layout === 'today-first'
+        ? anchorDate
+        : layout === 'today-second'
+          ? addDays(anchorDate, -1)
+          : startOfWeek(anchorDate)
+      return Array.from({ length: 7 }, (_, index) => addDays(start, index))
     }
 
     function findCatalogModel(catalog, selection) {
@@ -1973,6 +2083,7 @@ window.__ModuleLoader__.load({
       const [now, setNow] = useState(() => new Date())
       const [view, setView] = useState('week')
       const [anchorDate, setAnchorDate] = useState(() => dateKeyOf(new Date()))
+      const [weekLayout, setWeekLayout] = useState(() => readStoredWeekLayout())
       const [events, setEvents] = useState([])
       const [loaded, setLoaded] = useState(false)
       const [loading, setLoading] = useState(true)
@@ -2008,6 +2119,20 @@ window.__ModuleLoader__.load({
         : (defaultSelection && hasModelInCatalog(modelCatalog, defaultSelection) ? defaultSelection : null)
       const effectiveModelInfo = effectiveModel ? findCatalogModel(modelCatalog, effectiveModel) : null
       const effectiveEffort = resolveClientReasoningEffort(effectiveModelInfo, selectedEffort)
+
+      useEffect(() => {
+        const syncPreferences = () => {
+          setSelectedModel(readStoredModelSelection())
+          setSelectedEffort(readStoredReasoningEffort())
+          setWeekLayout(readStoredWeekLayout())
+        }
+        window.addEventListener(PREFERENCES_EVENT, syncPreferences)
+        window.addEventListener('storage', syncPreferences)
+        return () => {
+          window.removeEventListener(PREFERENCES_EVENT, syncPreferences)
+          window.removeEventListener('storage', syncPreferences)
+        }
+      }, [])
 
       const mountedRef = useRef(true)
       const didLoadRef = useRef(false)
@@ -2158,12 +2283,11 @@ window.__ModuleLoader__.load({
       )
       const days = useMemo(() => {
         if (view === 'week') {
-          const weekStart = startOfWeek(anchorDate)
-          return Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
+          return weekLayoutDays(anchorDate, weekLayout)
         }
         if (view === 'month') return monthGridKeys(anchorDate)
         return [anchorDate]
-      }, [anchorDate, view])
+      }, [anchorDate, view, weekLayout])
       const gridStart = days[0]
       const gridEnd = days[days.length - 1]
       const rangeStart = view === 'month' ? startOfMonthKey(anchorDate) : gridStart
@@ -2565,24 +2689,6 @@ window.__ModuleLoader__.load({
         } finally {
           setSaving(false)
         }
-      }
-
-      function chooseModel(value) {
-        const parsed = parseModelOptionValue(value)
-        const next = parsed && hasModelInCatalog(modelCatalog, parsed) ? parsed : null
-        setSelectedModel(next)
-        writeStoredModelSelection(next)
-        if (aiError) setAiError('')
-      }
-
-      function chooseEffort(value) {
-        const normalized = normalizeStoredReasoningEffort(value)
-        if (!normalized) return
-        const efforts = reasoningEfforts(effectiveModelInfo)
-        if (!efforts.some(effort => effort.id === normalized)) return
-        setSelectedEffort(normalized)
-        writeStoredReasoningEffort(normalized)
-        if (aiError) setAiError('')
       }
 
       async function runAiPlan() {
@@ -3005,16 +3111,6 @@ window.__ModuleLoader__.load({
         const planBusy = aiLoading || aiApplying || cleanupOpen
         const planError = aiPlan && aiError ? aiError : ''
         const generationError = !aiPlan && aiError ? aiError : ''
-        const modelSelectValue = effectiveModel ? encodeModelOptionValue(effectiveModel) : ''
-        const modelFailureNames = modelCatalog.failures.map(failure => failure.name).join(isZh ? '、' : ', ')
-        const effortOptions = reasoningEfforts(effectiveModelInfo)
-        const noReasoningSupport = !modelLoading && !modelError && modelCatalog.groups.length > 0
-          && effectiveModelInfo !== null && effortOptions.length === 0
-        const modelPlaceholder = modelLoading
-          ? t('正在加载模型列表…')
-          : modelError
-            ? t('暂无可用模型')
-            : t('模型列表为空，将使用 DSH 默认模型。')
         return h('section', { className: 'pc-panel', 'aria-label': t('AI 智能排程') },
           h('div', { className: 'pc-panel-head' },
             h('div', { className: 'pc-panel-title-wrap' },
@@ -3032,59 +3128,6 @@ window.__ModuleLoader__.load({
                   disabled: planBusy,
                   onClick: () => { setAiText(''); setAiError('') },
                 }, t('清空')) : null),
-              h('div', { className: 'pc-model-fields' },
-                h('div', { className: 'pc-model-field' },
-                  h('label', { className: 'pc-model-label', htmlFor: 'pc-ai-model' }, t('模型')),
-                  h('select', {
-                    id: 'pc-ai-model',
-                    className: 'pc-select pc-model-select',
-                    value: modelSelectValue,
-                    disabled: planBusy || modelLoading || modelCatalog.groups.length === 0,
-                    'aria-label': t('AI 解析模型'),
-                    onChange: event => chooseModel(event.target.value),
-                  },
-                  modelCatalog.groups.length === 0 ? h('option', { value: '' }, modelPlaceholder) : null,
-                  modelCatalog.groups.map(group => h('optgroup', { key: group.id, label: group.name },
-                    group.models.map(model => h('option', {
-                      key: `${group.id}:${model.id}`,
-                      value: encodeModelOptionValue({ provider: group.id, model: model.id }),
-                      title: model.description || undefined,
-                    }, model.name))))),
-                h('div', { className: 'pc-model-field' },
-                  h('label', { className: 'pc-model-label', htmlFor: 'pc-ai-reasoning' }, t('思考强度')),
-                  h('select', {
-                    id: 'pc-ai-reasoning',
-                    className: 'pc-select pc-model-select pc-reasoning-select',
-                    value: effectiveEffort,
-                    disabled: planBusy || modelLoading || modelCatalog.groups.length === 0 || effortOptions.length === 0,
-                    'aria-label': t('AI 思考强度'),
-                    onChange: event => chooseEffort(event.target.value),
-                  }, effortOptions.map(effort => h('option', {
-                    key: effort.id,
-                    value: effort.id,
-                    title: effort.description || undefined,
-                  }, effort.name))))),
-                modelLoading
-                  ? h('div', { className: 'pc-model-note', role: 'status' },
-                      h('span', { className: 'pc-spinner pc-spinner--sm' }),
-                      h('span', null, t('正在加载模型列表…')))
-                  : modelError
-                    ? h('div', { className: 'pc-model-note pc-model-note--error', role: 'alert' },
-                        h('span', null, t('无法加载模型列表：{error}', { error: errorDisplay(t, modelError, isZh) })),
-                        h('button', {
-                          type: 'button',
-                          className: 'pc-model-retry',
-                          disabled: planBusy,
-                          onClick: () => { void loadModels() },
-                        }, t('重试')))
-                    : modelCatalog.groups.length === 0
-                      ? h('div', { className: 'pc-model-note' }, t('模型列表为空，将使用 DSH 默认模型。'))
-                      : modelCatalog.failures.length > 0
-                        ? h('div', { className: 'pc-model-note' }, t('部分模型提供方暂不可用：{providers}', { providers: modelFailureNames }))
-                        : null),
-              noReasoningSupport
-                ? h('div', { className: 'pc-model-note' }, t('该模型不支持调整思考强度'))
-                : null,
               h('textarea', {
                 className: 'pc-textarea',
                 rows: 3,
@@ -3395,6 +3438,242 @@ window.__ModuleLoader__.load({
         toast !== '' ? h('div', { className: 'pc-toast', role: 'status', 'aria-live': 'polite' }, toast) : null)
     }
 
+    function ScheduleSettingsPage(props) {
+      const localeService = props.localeService
+      const [, setLocaleTick] = useState(0)
+      useEffect(() => {
+        if (!localeService || typeof localeService.subscribe !== 'function') return undefined
+        return localeService.subscribe(() => setLocaleTick(tick => tick + 1))
+      }, [localeService])
+      const activeLocale = localeService && typeof localeService.getLocale === 'function' ? localeService.getLocale().active : 'zh'
+      const isZh = String(activeLocale).toLowerCase().startsWith('zh')
+      const t = localeService && typeof localeService.bind === 'function'
+        ? localeService.bind(NS)
+        : (key, params) => {
+            let template = DICT_ZH[key] || key
+            if (!isZh) template = DICT_EN[key] || template
+            if (params) template = template.replace(/\{(\w+)\}/g, (match, name) => name in params ? String(params[name]) : match)
+            return template
+          }
+
+      const [modelCatalog, setModelCatalog] = useState(() => normalizeClientModelCatalog(null))
+      const [modelLoading, setModelLoading] = useState(true)
+      const [modelError, setModelError] = useState(null)
+      const [selectedModel, setSelectedModel] = useState(() => readStoredModelSelection())
+      const [selectedEffort, setSelectedEffort] = useState(() => readStoredReasoningEffort())
+      const [weekLayout, setWeekLayout] = useState(() => readStoredWeekLayout())
+      const mountedRef = useRef(true)
+      const modelSeqRef = useRef(0)
+
+      const loadModels = useCallback(async () => {
+        const seq = ++modelSeqRef.current
+        setModelLoading(true)
+        try {
+          const data = await apiRequest('models', { method: 'GET' })
+          if (!mountedRef.current || seq !== modelSeqRef.current) return
+          const catalog = normalizeClientModelCatalog(data)
+          setModelCatalog(catalog)
+          setModelError(null)
+          setSelectedModel(current => {
+            if (current && !hasModelInCatalog(catalog, current)) {
+              writeStoredModelSelection(null)
+              return null
+            }
+            return current
+          })
+        } catch (error) {
+          if (!mountedRef.current || seq !== modelSeqRef.current) return
+          setModelError(error)
+        } finally {
+          if (seq === modelSeqRef.current && mountedRef.current) setModelLoading(false)
+        }
+      }, [])
+
+      useEffect(() => {
+        mountedRef.current = true
+        setSelectedModel(readStoredModelSelection())
+        setSelectedEffort(readStoredReasoningEffort())
+        setWeekLayout(readStoredWeekLayout())
+        void loadModels()
+        const syncPreferences = () => {
+          setSelectedModel(readStoredModelSelection())
+          setSelectedEffort(readStoredReasoningEffort())
+          setWeekLayout(readStoredWeekLayout())
+        }
+        const onWake = () => {
+          if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void loadModels()
+        }
+        window.addEventListener(PREFERENCES_EVENT, syncPreferences)
+        window.addEventListener('storage', syncPreferences)
+        window.addEventListener('focus', onWake)
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onWake)
+        return () => {
+          mountedRef.current = false
+          window.removeEventListener(PREFERENCES_EVENT, syncPreferences)
+          window.removeEventListener('storage', syncPreferences)
+          window.removeEventListener('focus', onWake)
+          if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onWake)
+        }
+      }, [loadModels])
+
+      const defaultSelection = defaultCatalogSelection(modelCatalog)
+      const effectiveModel = selectedModel && hasModelInCatalog(modelCatalog, selectedModel)
+        ? selectedModel
+        : (defaultSelection && hasModelInCatalog(modelCatalog, defaultSelection) ? defaultSelection : null)
+      const effectiveModelInfo = effectiveModel ? findCatalogModel(modelCatalog, effectiveModel) : null
+      const effectiveEffort = resolveClientReasoningEffort(effectiveModelInfo, selectedEffort)
+      const modelSelectValue = effectiveModel ? encodeModelOptionValue(effectiveModel) : ''
+      const modelFailureNames = modelCatalog.failures.map(failure => failure.name).join(isZh ? '、' : ', ')
+      const effortOptions = reasoningEfforts(effectiveModelInfo)
+      const noReasoningSupport = !modelLoading && !modelError && modelCatalog.groups.length > 0
+        && effectiveModelInfo !== null && effortOptions.length === 0
+      const modelPlaceholder = modelLoading
+        ? t('正在加载模型列表…')
+        : modelError
+          ? t('暂无可用模型')
+          : t('模型列表为空，将使用 DSH 默认模型。')
+
+      function chooseModel(value) {
+        const parsed = parseModelOptionValue(value)
+        const next = parsed && hasModelInCatalog(modelCatalog, parsed) ? parsed : null
+        if (!next) return
+        setSelectedModel(next)
+        writeStoredModelSelection(next)
+        const nextInfo = findCatalogModel(modelCatalog, next)
+        const nextEffort = resolveClientReasoningEffort(nextInfo, readStoredReasoningEffort())
+        setSelectedEffort(nextEffort || null)
+        writeStoredReasoningEffort(nextEffort || null)
+      }
+
+      function chooseEffort(value) {
+        const normalized = normalizeStoredReasoningEffort(value)
+        if (!normalized || !effortOptions.some(effort => effort.id === normalized)) return
+        setSelectedEffort(normalized)
+        writeStoredReasoningEffort(normalized)
+      }
+
+      function chooseWeekLayout(value) {
+        const next = normalizeWeekLayout(value)
+        setWeekLayout(next)
+        writeStoredWeekLayout(next)
+      }
+
+      const layoutOptions = [
+        {
+          id: 'today-first',
+          title: t('固定当天为第一列'),
+          description: t('周视图从今天开始，依次显示今天和之后的 6 天。'),
+        },
+        {
+          id: 'today-second',
+          title: t('固定当天为第二列'),
+          description: t('今天固定显示在第二列，前一天显示在第一列，之后显示余下 5 天。'),
+        },
+        {
+          id: 'natural-week',
+          title: t('按自然周排布'),
+          description: t('按周一至周日的自然周显示。'),
+        },
+      ]
+
+      return h('section', { className: 'pc-settings', 'aria-label': t('个人日程设置') },
+        h('style', null, CSS),
+        h('div', { className: 'pc-settings-inner' },
+          h('header', { className: 'pc-settings-header' },
+            h('span', { className: 'pc-settings-badge' }, h(Icon, { name: 'calendar', size: 21 })),
+            h('div', null,
+              h('h1', { className: 'pc-settings-title' }, t('个人日程设置')),
+              h('p', { className: 'pc-settings-sub' }, t('在这里调整 AI 智能排程与周视图的显示方式。')))),
+          h('div', { className: 'pc-settings-card' },
+            h('div', { className: 'pc-settings-card-head' },
+              h('h2', { className: 'pc-settings-card-title' }, t('AI 智能排程')),
+              h('p', { className: 'pc-settings-card-desc' }, t('选择 AI 解析日程时使用的模型与思考强度，设置会自动保存并立即生效。'))),
+            h('div', { className: 'pc-settings-fields' },
+              h('div', { className: 'pc-model-field' },
+                h('label', { className: 'pc-model-label', htmlFor: 'pc-settings-model' }, t('模型')),
+                h('select', {
+                  id: 'pc-settings-model',
+                  className: 'pc-select pc-model-select',
+                  value: modelSelectValue,
+                  disabled: modelLoading || modelCatalog.groups.length === 0,
+                  'aria-label': t('AI 解析模型'),
+                  onChange: event => chooseModel(event.target.value),
+                },
+                modelCatalog.groups.length === 0 ? h('option', { value: '' }, modelPlaceholder) : null,
+                modelCatalog.groups.map(group => h('optgroup', { key: group.id, label: group.name },
+                  group.models.map(model => h('option', {
+                    key: `${group.id}:${model.id}`,
+                    value: encodeModelOptionValue({ provider: group.id, model: model.id }),
+                    title: model.description || undefined,
+                  }, model.name)))))),
+              h('div', { className: 'pc-model-field' },
+                h('label', { className: 'pc-model-label', htmlFor: 'pc-settings-reasoning' }, t('思考强度')),
+                h('select', {
+                  id: 'pc-settings-reasoning',
+                  className: 'pc-select pc-model-select',
+                  value: effectiveEffort,
+                  disabled: modelLoading || modelCatalog.groups.length === 0 || effortOptions.length === 0,
+                  'aria-label': t('AI 思考强度'),
+                  onChange: event => chooseEffort(event.target.value),
+                },
+                effortOptions.length === 0
+                  ? h('option', { value: '' }, modelLoading ? t('正在加载模型列表…') : t('该模型不支持调整思考强度'))
+                  : null,
+                effortOptions.map(effort => h('option', {
+                  key: effort.id,
+                  value: effort.id,
+                  title: effort.description || undefined,
+                }, effort.name))))),
+            h('div', { className: 'pc-settings-notes' },
+              modelLoading
+                ? h('div', { className: 'pc-model-note', role: 'status' },
+                    h('span', { className: 'pc-spinner pc-spinner--sm' }),
+                    h('span', null, t('正在加载模型列表…')))
+                : null,
+              !modelLoading && modelError
+                ? h('div', { className: 'pc-model-note pc-model-note--error', role: 'alert' },
+                    h('span', null, t('无法加载模型列表：{error}', { error: errorDisplay(t, modelError, isZh) })),
+                    h('button', {
+                      type: 'button',
+                      className: 'pc-model-retry',
+                      onClick: () => { void loadModels() },
+                    }, t('重试')))
+                : null,
+              !modelLoading && !modelError && modelCatalog.groups.length === 0
+                ? h('div', { className: 'pc-model-note' }, t('模型列表为空，将使用 DSH 默认模型。'))
+                : null,
+              !modelLoading && !modelError && modelCatalog.groups.length > 0 && modelCatalog.failures.length > 0
+                ? h('div', { className: 'pc-model-note' }, t('部分模型提供方暂不可用：{providers}', { providers: modelFailureNames }))
+                : null,
+              noReasoningSupport
+                ? h('div', { className: 'pc-model-note' }, t('该模型不支持调整思考强度'))
+                : null,
+              h('div', { className: 'pc-model-note' }, t('思考强度默认 Low；不支持调整思考强度的模型不会发送该参数。')))),
+          h('div', { className: 'pc-settings-card' },
+            h('div', { className: 'pc-settings-card-head' },
+              h('h2', { className: 'pc-settings-card-title' }, t('周视图排布')),
+              h('p', { className: 'pc-settings-card-desc' }, t('选择个人日程周视图的排布方式，设置会自动保存并立即生效。'))),
+            h('div', { className: 'pc-settings-layouts', role: 'radiogroup', 'aria-label': t('周视图排布') },
+              layoutOptions.map(option => h('label', {
+                key: option.id,
+                className: `pc-settings-layout${weekLayout === option.id ? ' pc-settings-layout--active' : ''}`,
+              },
+                h('input', {
+                  type: 'radio',
+                  name: 'pc-settings-week-layout',
+                  value: option.id,
+                  checked: weekLayout === option.id,
+                  onChange: () => chooseWeekLayout(option.id),
+                }),
+                h('span', { className: 'pc-settings-layout-radio', 'aria-hidden': true }),
+                h('span', { className: 'pc-settings-layout-copy' },
+                  h('span', { className: 'pc-settings-layout-title' },
+                    option.title,
+                    option.id === 'natural-week' ? h('span', { className: 'pc-settings-tag' }, t('默认')) : null),
+                  h('span', { className: 'pc-settings-layout-desc' }, option.description))))),
+            h('p', { className: 'pc-settings-foot' }, t('更改后个人日程的周视图会立即更新。')))))
+    }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
@@ -3417,6 +3696,13 @@ window.__ModuleLoader__.load({
           name: 'main',
           key: PANEL_ID,
         }, BoundPanel))
+        const BoundSettings = props => h(ScheduleSettingsPage, { ...props, localeService: ctx.locale })
+        ctx.slots.inject('settings.section', () => ctx.slots.register({
+          name: 'settings.section',
+          id: 'schedule-assistant',
+          order: 70,
+          label: () => ctx.locale.bind(NS)('个人日程'),
+        }, BoundSettings))
       },
     }
   },

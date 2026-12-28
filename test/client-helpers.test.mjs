@@ -83,10 +83,20 @@ modelSandbox.window = { localStorage: modelStorageApi }
 vm.createContext(modelSandbox)
 vm.runInContext(
   [
+    readConst('WEEK_LAYOUT_STORAGE_KEY'),
+    readConst('DEFAULT_WEEK_LAYOUT'),
+    readConst('PREFERENCES_EVENT'),
     readConst('AI_MODEL_STORAGE_KEY'),
     readConst('AI_REASONING_STORAGE_KEY'),
     readConst('DEFAULT_AI_MODEL_ID'),
     readConst('DEFAULT_AI_EFFORT'),
+    readFunction('pad2'),
+    readFunction('dateKeyOf'),
+    readFunction('parseDateKey'),
+    readFunction('addDays'),
+    readFunction('weekdayMondayFirst'),
+    readFunction('startOfWeek'),
+    readFunction('notifyPreferencesChanged'),
     readFunction('normalizeClientReasoning'),
     readFunction('normalizeClientModelCatalog'),
     readFunction('encodeModelOptionValue'),
@@ -97,6 +107,10 @@ vm.runInContext(
     readFunction('normalizeStoredReasoningEffort'),
     readFunction('readStoredReasoningEffort'),
     readFunction('writeStoredReasoningEffort'),
+    readFunction('normalizeWeekLayout'),
+    readFunction('readStoredWeekLayout'),
+    readFunction('writeStoredWeekLayout'),
+    readFunction('weekLayoutDays'),
     readFunction('findCatalogModel'),
     readFunction('hasModelInCatalog'),
     readFunction('modelDisplayName'),
@@ -105,11 +119,14 @@ vm.runInContext(
     readFunction('reasoningEfforts'),
     readFunction('resolveClientReasoningEffort'),
     readFunction('reasoningEffortDisplayName'),
-    'this.modelApi = { AI_MODEL_STORAGE_KEY, AI_REASONING_STORAGE_KEY, DEFAULT_AI_MODEL_ID, DEFAULT_AI_EFFORT, normalizeClientReasoning, normalizeClientModelCatalog, encodeModelOptionValue, parseModelOptionValue, normalizeStoredModelSelection, readStoredModelSelection, writeStoredModelSelection, normalizeStoredReasoningEffort, readStoredReasoningEffort, writeStoredReasoningEffort, findCatalogModel, hasModelInCatalog, modelDisplayName, isPreferredDefaultModel, defaultCatalogSelection, reasoningEfforts, resolveClientReasoningEffort, reasoningEffortDisplayName }',
+    'this.modelApi = { WEEK_LAYOUT_STORAGE_KEY, DEFAULT_WEEK_LAYOUT, PREFERENCES_EVENT, AI_MODEL_STORAGE_KEY, AI_REASONING_STORAGE_KEY, DEFAULT_AI_MODEL_ID, DEFAULT_AI_EFFORT, normalizeClientReasoning, normalizeClientModelCatalog, encodeModelOptionValue, parseModelOptionValue, normalizeStoredModelSelection, readStoredModelSelection, writeStoredModelSelection, normalizeStoredReasoningEffort, readStoredReasoningEffort, writeStoredReasoningEffort, normalizeWeekLayout, readStoredWeekLayout, writeStoredWeekLayout, weekLayoutDays, findCatalogModel, hasModelInCatalog, modelDisplayName, isPreferredDefaultModel, defaultCatalogSelection, reasoningEfforts, resolveClientReasoningEffort, reasoningEffortDisplayName }',
   ].join('\n'),
   modelSandbox,
 )
 const {
+  WEEK_LAYOUT_STORAGE_KEY,
+  DEFAULT_WEEK_LAYOUT,
+  PREFERENCES_EVENT,
   AI_MODEL_STORAGE_KEY,
   AI_REASONING_STORAGE_KEY,
   DEFAULT_AI_MODEL_ID,
@@ -124,6 +141,10 @@ const {
   normalizeStoredReasoningEffort,
   readStoredReasoningEffort,
   writeStoredReasoningEffort,
+  normalizeWeekLayout,
+  readStoredWeekLayout,
+  writeStoredWeekLayout,
+  weekLayoutDays,
   findCatalogModel,
   hasModelInCatalog,
   modelDisplayName,
@@ -440,11 +461,85 @@ test('client model selection persistence tolerates missing or broken storage', (
   }
 })
 
-test('AI panel loads the model catalog, renders grouped options and submits the chosen model', () => {
+test('client week layout preference normalizes, persists and builds all three seven-day arrangements', () => {
+  assert.equal(DEFAULT_WEEK_LAYOUT, 'natural-week')
+  assert.equal(normalizeWeekLayout('today-first'), 'today-first')
+  assert.equal(normalizeWeekLayout('today-second'), 'today-second')
+  assert.equal(normalizeWeekLayout('natural-week'), 'natural-week')
+  assert.equal(normalizeWeekLayout('unknown'), 'natural-week')
+  assert.equal(normalizeWeekLayout(null), 'natural-week')
+
+  assert.deepEqual(Array.from(weekLayoutDays('2026-12-30', 'natural-week')), [
+    '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03',
+  ])
+  assert.deepEqual(Array.from(weekLayoutDays('2026-12-30', 'today-first')), [
+    '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04', '2027-01-05',
+  ])
+  assert.deepEqual(Array.from(weekLayoutDays('2026-12-30', 'today-second')), [
+    '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04',
+  ])
+  assert.deepEqual(Array.from(weekLayoutDays('2026-12-30', 'broken')), Array.from(weekLayoutDays('2026-12-30', 'natural-week')))
+
+  modelStorage.clear()
+  assert.equal(readStoredWeekLayout(), 'natural-week')
+  writeStoredWeekLayout('today-first')
+  assert.equal(modelStorage.get(WEEK_LAYOUT_STORAGE_KEY), 'today-first')
+  assert.equal(readStoredWeekLayout(), 'today-first')
+  writeStoredWeekLayout('today-second')
+  assert.equal(modelStorage.get(WEEK_LAYOUT_STORAGE_KEY), 'today-second')
+  writeStoredWeekLayout('bogus')
+  assert.equal(modelStorage.get(WEEK_LAYOUT_STORAGE_KEY), 'natural-week')
+  modelStorage.set(WEEK_LAYOUT_STORAGE_KEY, 'broken')
+  assert.equal(readStoredWeekLayout(), 'natural-week')
+
+  const previousWindow = modelSandbox.window
+  modelSandbox.window = {
+    localStorage: {
+      getItem() { throw new Error('blocked') },
+      setItem() { throw new Error('blocked') },
+      removeItem() { throw new Error('blocked') },
+    },
+  }
+  try {
+    assert.equal(readStoredWeekLayout(), 'natural-week')
+    assert.doesNotThrow(() => writeStoredWeekLayout('today-second'))
+  } finally {
+    modelSandbox.window = previousWindow
+  }
+})
+
+test('preference writes notify listeners only when browser events are available', () => {
+  const previousWindow = modelSandbox.window
+  const previousEvent = modelSandbox.Event
+  const events = []
+  modelSandbox.Event = class { constructor(type) { this.type = type } }
+  modelSandbox.window = {
+    localStorage: modelStorageApi,
+    dispatchEvent(event) { events.push(event.type); return true },
+  }
+  try {
+    writeStoredWeekLayout('today-second')
+    writeStoredReasoningEffort('high')
+    writeStoredModelSelection({ provider: 'p1', model: 'm1' })
+    assert.deepEqual(Array.from(events), [PREFERENCES_EVENT, PREFERENCES_EVENT, PREFERENCES_EVENT])
+  } finally {
+    modelSandbox.window = previousWindow
+    modelSandbox.Event = previousEvent
+  }
+})
+
+test('settings page owns model and reasoning selection while AI panel submits stored preferences', () => {
   assert.match(source, /apiRequest\('models'/)
   assert.match(source, /modelCatalog\.groups\.map\(group => h\('optgroup'/)
-  assert.match(source, /id: 'pc-ai-model'/)
-  assert.match(source, /id: 'pc-ai-reasoning'/)
+  assert.match(source, /function ScheduleSettingsPage\(props\)/)
+  assert.match(source, /id: 'pc-settings-model'/)
+  assert.match(source, /id: 'pc-settings-reasoning'/)
+  assert.match(source, /name: 'pc-settings-week-layout'/)
+  assert.match(source, /name: 'settings\.section'/)
+  assert.match(source, /id: 'schedule-assistant'/)
+  assert.match(source, /weekLayoutDays\(anchorDate, weekLayout\)/)
+  assert.doesNotMatch(source, /id: 'pc-ai-model'/)
+  assert.doesNotMatch(source, /id: 'pc-ai-reasoning'/)
   assert.match(source, /DEFAULT_AI_EFFORT = 'low'/)
   assert.match(source, /reasoningEffort: effectiveEffort/)
   assert.match(source, /AI_REASONING_EFFORT_UNAVAILABLE: '所选思考强度不可用，请重新选择。'/)

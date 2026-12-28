@@ -1,8 +1,8 @@
 {
   "name": "dsh-schedule-assistant",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "private": true,
-  "description": "Personal calendar for DeepSeek Harness with week, month, and day views, custom categories, conflict confirmation, local JSON storage, AI scheduling suggestions with model and reasoning effort selection, and seven calendar_* tools.",
+  "description": "Personal calendar for DeepSeek Harness with week, month, and day views, configurable week layouts, a dedicated settings page, custom categories, conflict confirmation, local JSON storage, AI scheduling suggestions with model and reasoning effort selection, and seven calendar_* tools.",
   "license": "MIT",
   "author": "snowy-nightlegend",
   "homepage": "https://github.com/snowy-nightlegend/dsh-schedule-assistant#readme",

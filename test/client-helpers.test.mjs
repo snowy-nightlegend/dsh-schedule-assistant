@@ -86,6 +86,7 @@ vm.runInContext(
     readConst('WEEK_LAYOUT_STORAGE_KEY'),
     readConst('DEFAULT_WEEK_LAYOUT'),
     readConst('PREFERENCES_EVENT'),
+    readConst('AI_EXAMPLES_STORAGE_KEY'),
     readConst('AI_MODEL_STORAGE_KEY'),
     readConst('AI_REASONING_STORAGE_KEY'),
     readConst('DEFAULT_AI_MODEL_ID'),
@@ -111,6 +112,8 @@ vm.runInContext(
     readFunction('readStoredWeekLayout'),
     readFunction('writeStoredWeekLayout'),
     readFunction('weekLayoutDays'),
+    readFunction('readStoredExamplesDismissed'),
+    readFunction('writeStoredExamplesDismissed'),
     readFunction('findCatalogModel'),
     readFunction('hasModelInCatalog'),
     readFunction('modelDisplayName'),
@@ -119,7 +122,7 @@ vm.runInContext(
     readFunction('reasoningEfforts'),
     readFunction('resolveClientReasoningEffort'),
     readFunction('reasoningEffortDisplayName'),
-    'this.modelApi = { WEEK_LAYOUT_STORAGE_KEY, DEFAULT_WEEK_LAYOUT, PREFERENCES_EVENT, AI_MODEL_STORAGE_KEY, AI_REASONING_STORAGE_KEY, DEFAULT_AI_MODEL_ID, DEFAULT_AI_EFFORT, normalizeClientReasoning, normalizeClientModelCatalog, encodeModelOptionValue, parseModelOptionValue, normalizeStoredModelSelection, readStoredModelSelection, writeStoredModelSelection, normalizeStoredReasoningEffort, readStoredReasoningEffort, writeStoredReasoningEffort, normalizeWeekLayout, readStoredWeekLayout, writeStoredWeekLayout, weekLayoutDays, findCatalogModel, hasModelInCatalog, modelDisplayName, isPreferredDefaultModel, defaultCatalogSelection, reasoningEfforts, resolveClientReasoningEffort, reasoningEffortDisplayName }',
+    'this.modelApi = { WEEK_LAYOUT_STORAGE_KEY, DEFAULT_WEEK_LAYOUT, PREFERENCES_EVENT, AI_EXAMPLES_STORAGE_KEY, AI_MODEL_STORAGE_KEY, AI_REASONING_STORAGE_KEY, DEFAULT_AI_MODEL_ID, DEFAULT_AI_EFFORT, normalizeClientReasoning, normalizeClientModelCatalog, encodeModelOptionValue, parseModelOptionValue, normalizeStoredModelSelection, readStoredModelSelection, writeStoredModelSelection, normalizeStoredReasoningEffort, readStoredReasoningEffort, writeStoredReasoningEffort, normalizeWeekLayout, readStoredWeekLayout, writeStoredWeekLayout, weekLayoutDays, readStoredExamplesDismissed, writeStoredExamplesDismissed, findCatalogModel, hasModelInCatalog, modelDisplayName, isPreferredDefaultModel, defaultCatalogSelection, reasoningEfforts, resolveClientReasoningEffort, reasoningEffortDisplayName }',
   ].join('\n'),
   modelSandbox,
 )
@@ -127,6 +130,7 @@ const {
   WEEK_LAYOUT_STORAGE_KEY,
   DEFAULT_WEEK_LAYOUT,
   PREFERENCES_EVENT,
+  AI_EXAMPLES_STORAGE_KEY,
   AI_MODEL_STORAGE_KEY,
   AI_REASONING_STORAGE_KEY,
   DEFAULT_AI_MODEL_ID,
@@ -145,6 +149,8 @@ const {
   readStoredWeekLayout,
   writeStoredWeekLayout,
   weekLayoutDays,
+  readStoredExamplesDismissed,
+  writeStoredExamplesDismissed,
   findCatalogModel,
   hasModelInCatalog,
   modelDisplayName,
@@ -526,6 +532,38 @@ test('preference writes notify listeners only when browser events are available'
     modelSandbox.window = previousWindow
     modelSandbox.Event = previousEvent
   }
+})
+
+test('AI quick examples remember dismissal after one use and tolerate broken storage', () => {
+  modelStorage.clear()
+  assert.equal(readStoredExamplesDismissed(), false)
+  writeStoredExamplesDismissed()
+  assert.equal(modelStorage.get(AI_EXAMPLES_STORAGE_KEY), '1')
+  assert.equal(readStoredExamplesDismissed(), true)
+  modelStorage.set(AI_EXAMPLES_STORAGE_KEY, '0')
+  assert.equal(readStoredExamplesDismissed(), false)
+
+  const previousWindow = modelSandbox.window
+  modelSandbox.window = {
+    localStorage: {
+      getItem() { throw new Error('blocked') },
+      setItem() { throw new Error('blocked') },
+      removeItem() { throw new Error('blocked') },
+    },
+  }
+  try {
+    assert.equal(readStoredExamplesDismissed(), false)
+    assert.doesNotThrow(() => writeStoredExamplesDismissed())
+  } finally {
+    modelSandbox.window = previousWindow
+  }
+})
+
+test('AI quick examples hide after one use and wire the dismissed marker on click', () => {
+  assert.match(source, /AI_EXAMPLES_STORAGE_KEY = 'dsh-schedule-assistant:ai-examples-dismissed'/)
+  assert.match(source, /const \[examplesDismissed, setExamplesDismissed\] = useState\(\(\) => readStoredExamplesDismissed\(\)\)/)
+  assert.match(source, /!examplesDismissed \? h\('div', \{ id: 'pc-ai-examples', className: 'pc-examples' \}/)
+  assert.match(source, /onClick: \(\) => \{\s*setAiText\(example\)\s*setAiError\(''\)\s*setExamplesDismissed\(true\)\s*writeStoredExamplesDismissed\(\)\s*\}/)
 })
 
 test('settings page owns model and reasoning selection while AI panel submits stored preferences', () => {

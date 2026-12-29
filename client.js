@@ -10,6 +10,7 @@ window.__ModuleLoader__.load({
     const AI_MODEL_STORAGE_KEY = 'dsh-schedule-assistant:ai-model'
     const AI_REASONING_STORAGE_KEY = 'dsh-schedule-assistant:ai-reasoning-effort'
     const WEEK_LAYOUT_STORAGE_KEY = 'dsh-schedule-assistant:week-layout'
+    const AI_EXAMPLES_STORAGE_KEY = 'dsh-schedule-assistant:ai-examples-dismissed'
     const DEFAULT_WEEK_LAYOUT = 'natural-week'
     const PREFERENCES_EVENT = 'dsh-schedule-assistant:preferences-changed'
     const DEFAULT_AI_MODEL_ID = 'deepseek-flash'
@@ -1347,6 +1348,26 @@ window.__ModuleLoader__.load({
       return Array.from({ length: 7 }, (_, index) => addDays(start, index))
     }
 
+    function readStoredExamplesDismissed() {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return false
+        return window.localStorage.getItem(AI_EXAMPLES_STORAGE_KEY) === '1'
+      } catch {
+        return false
+      }
+    }
+
+    function writeStoredExamplesDismissed() {
+      try {
+        if (typeof window === 'undefined' || !window.localStorage) return
+        window.localStorage.setItem(AI_EXAMPLES_STORAGE_KEY, '1')
+      } catch {
+        // The examples stay hidden in this page even when storage is unavailable.
+        return
+      }
+      notifyPreferencesChanged()
+    }
+
     function findCatalogModel(catalog, selection) {
       if (!catalog || !selection || typeof selection !== 'object'
         || typeof selection.provider !== 'string' || typeof selection.model !== 'string') return null
@@ -2099,6 +2120,7 @@ window.__ModuleLoader__.load({
       const [modelError, setModelError] = useState(null)
       const [selectedModel, setSelectedModel] = useState(() => readStoredModelSelection())
       const [selectedEffort, setSelectedEffort] = useState(() => readStoredReasoningEffort())
+      const [examplesDismissed, setExamplesDismissed] = useState(() => readStoredExamplesDismissed())
       const [aiText, setAiText] = useState('')
       const [aiLoading, setAiLoading] = useState(false)
       const [aiError, setAiError] = useState('')
@@ -2125,6 +2147,7 @@ window.__ModuleLoader__.load({
           setSelectedModel(readStoredModelSelection())
           setSelectedEffort(readStoredReasoningEffort())
           setWeekLayout(readStoredWeekLayout())
+          setExamplesDismissed(readStoredExamplesDismissed())
         }
         window.addEventListener(PREFERENCES_EVENT, syncPreferences)
         window.addEventListener('storage', syncPreferences)
@@ -3138,15 +3161,20 @@ window.__ModuleLoader__.load({
                 disabled: planBusy,
                 onChange: event => { setAiText(event.target.value); if (aiError) setAiError('') },
               })),
-            h('div', { className: 'pc-examples' },
+            !examplesDismissed ? h('div', { id: 'pc-ai-examples', className: 'pc-examples' },
               h('span', { className: 'pc-examples-label' }, t('试试这些')),
               examples.map((example, index) => h('button', {
                 key: index,
                 type: 'button',
                 className: 'pc-example',
                 disabled: planBusy,
-                onClick: () => { setAiText(example); setAiError('') },
-              }, h(Icon, { name: 'tip', size: 13 }), h('span', null, example)))),
+                onClick: () => {
+                  setAiText(example)
+                  setAiError('')
+                  setExamplesDismissed(true)
+                  writeStoredExamplesDismissed()
+                },
+              }, h(Icon, { name: 'tip', size: 13 }), h('span', null, example)))) : null,
             h('div', { className: 'pc-ai-run' },
               h('div', { className: 'pc-ai-actions' },
                 h('button', {

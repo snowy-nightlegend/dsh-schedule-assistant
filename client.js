@@ -121,8 +121,7 @@ window.__ModuleLoader__.load({
       "后天下午 3 点牙医，提前一小时准备出门，晚上 8 点和朋友吃饭": "后天下午 3 点牙医，提前一小时准备出门，晚上 8 点和朋友吃饭",
       "AI 解析日程": "AI 解析日程",
       "正在理解你的安排…": "正在理解你的安排…",
-      "生成后可逐项确认，不会直接写入日历": "生成后可逐项确认，不会直接写入日历",
-      "请先描述你的安排，或点击一个示例。": "请先描述你的安排，或点击一个示例。",
+      "请先描述你的安排。": "请先描述你的安排。",
       "AI 建议": "AI 建议",
       "{count} 项建议": "{count} 项建议",
       "添加所选（{count}）": "添加所选（{count}）",
@@ -312,8 +311,7 @@ window.__ModuleLoader__.load({
       "后天下午 3 点牙医，提前一小时准备出门，晚上 8 点和朋友吃饭": "Day after tomorrow, dentist at 3pm, leave an hour early to get ready; dinner with friends at 8pm",
       "AI 解析日程": "Draft with AI",
       "正在理解你的安排…": "Reading your plans…",
-      "生成后可逐项确认，不会直接写入日历": "Review each suggestion before anything is added to your calendar.",
-      "请先描述你的安排，或点击一个示例。": "Describe your plans first, or pick an example.",
+      "请先描述你的安排。": "Describe your plans first.",
       "AI 建议": "AI suggestions",
       "{count} 项建议": "{count} suggestions",
       "添加所选（{count}）": "Add selected ({count})",
@@ -585,6 +583,7 @@ window.__ModuleLoader__.load({
 .pc-panel-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; line-height: 31px; }
 .pc-panel-sub { margin: 1px 0 0; color: var(--dsw-alias-label-secondary); font-size: 14.5px; line-height: 1.55; }
 .pc-ai-body { display: flex; flex-direction: column; gap: 12px; padding: 12px 18px 18px; }
+.pc-ai-compose { display: flex; flex-direction: column; gap: 12px; }
 .pc-ai-ref-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--dsw-alias-label-secondary); font-size: 14px; }
 .pc-ai-ref-row span { min-width: 0; }
 .pc-model-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(118px, 36%); gap: 10px; align-items: start; }
@@ -610,7 +609,6 @@ window.__ModuleLoader__.load({
 .pc-ai-actions { display: flex; align-items: stretch; gap: 8px; }
 .pc-ai-actions .pc-btn--primary { flex: 1; min-height: 42px; }
 .pc-ai-actions .pc-btn--sm { min-height: 42px; padding: 0 14px; border-color: var(--dsw-alias-border-l1); }
-.pc-ai-hint { color: var(--dsw-alias-label-secondary); font-size: 13.5px; line-height: 1.5; text-align: center; }
 .pc-progress { position: relative; height: 3px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); }
 .pc-progress::after { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 38%; border-radius: inherit; background: var(--dsw-alias-brand-primary); animation: pc-slide 1.15s ease-in-out infinite; }
 .pc-error-box { display: flex; align-items: flex-start; gap: 8px; padding: 9px 11px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 26%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent); color: var(--dsw-alias-state-error-primary); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
@@ -1357,10 +1355,11 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function writeStoredExamplesDismissed() {
+    function writeStoredExamplesDismissed(dismissed = true) {
       try {
         if (typeof window === 'undefined' || !window.localStorage) return
-        window.localStorage.setItem(AI_EXAMPLES_STORAGE_KEY, '1')
+        if (dismissed) window.localStorage.setItem(AI_EXAMPLES_STORAGE_KEY, '1')
+        else window.localStorage.removeItem(AI_EXAMPLES_STORAGE_KEY)
       } catch {
         // The examples stay hidden in this page even when storage is unavailable.
         return
@@ -2718,9 +2717,13 @@ window.__ModuleLoader__.load({
         if (aiBusyRef.current) return
         const text = aiText.trim()
         if (text === '') {
-          setAiError(t('请先描述你的安排，或点击一个示例。'))
+          setAiError(t('请先描述你的安排。'))
+          setExamplesDismissed(false)
+          writeStoredExamplesDismissed(false)
           return
         }
+        setExamplesDismissed(true)
+        writeStoredExamplesDismissed()
         aiBusyRef.current = true
         setAiLoading(true)
         setAiError('')
@@ -3142,7 +3145,8 @@ window.__ModuleLoader__.load({
                 h('h2', { className: 'pc-panel-title' }, t('AI 智能排程')),
                 h('p', { className: 'pc-panel-sub' }, t('用一句话描述安排，AI 会拆成可确认的日程，不会直接写入。'))))),
           h('div', { className: 'pc-ai-body' },
-            h('div', null,
+            !aiPlan ? h('div', { className: 'pc-ai-compose' },
+              h('div', null,
               h('div', { className: 'pc-ai-ref-row' },
                 h('span', null, t('以 {date} 为参考日理解“当天”', { date: formatShortDate(anchorDate, localeTag) })),
                 aiText !== '' ? h('button', {
@@ -3192,8 +3196,7 @@ window.__ModuleLoader__.load({
                 }, t('取消')) : null),
               aiLoading ? h('div', { className: 'pc-progress', role: 'progressbar', 'aria-label': t('正在理解你的安排…') }) : null,
               generationError ? h('div', { className: 'pc-error-box', role: 'alert' },
-                h(Icon, { name: 'alert', size: 15 }), h('span', null, generationError)) : null,
-              h('div', { className: 'pc-ai-hint' }, t('生成后可逐项确认，不会直接写入日历'))),
+                h(Icon, { name: 'alert', size: 15 }), h('span', null, generationError)) : null)) : null,
             aiPlan ? h('div', { className: 'pc-plan' },
               h('div', { className: 'pc-plan-top' },
                 h('div', null,

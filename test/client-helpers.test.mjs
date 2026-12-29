@@ -534,12 +534,15 @@ test('preference writes notify listeners only when browser events are available'
   }
 })
 
-test('AI quick examples remember dismissal after one use and tolerate broken storage', () => {
+test('AI quick examples remember dismissal and reveal state and tolerate broken storage', () => {
   modelStorage.clear()
   assert.equal(readStoredExamplesDismissed(), false)
   writeStoredExamplesDismissed()
   assert.equal(modelStorage.get(AI_EXAMPLES_STORAGE_KEY), '1')
   assert.equal(readStoredExamplesDismissed(), true)
+  writeStoredExamplesDismissed(false)
+  assert.equal(modelStorage.has(AI_EXAMPLES_STORAGE_KEY), false)
+  assert.equal(readStoredExamplesDismissed(), false)
   modelStorage.set(AI_EXAMPLES_STORAGE_KEY, '0')
   assert.equal(readStoredExamplesDismissed(), false)
 
@@ -554,16 +557,29 @@ test('AI quick examples remember dismissal after one use and tolerate broken sto
   try {
     assert.equal(readStoredExamplesDismissed(), false)
     assert.doesNotThrow(() => writeStoredExamplesDismissed())
+    assert.doesNotThrow(() => writeStoredExamplesDismissed(false))
   } finally {
     modelSandbox.window = previousWindow
   }
 })
 
-test('AI quick examples hide after one use and wire the dismissed marker on click', () => {
+test('AI quick examples reveal on empty submit, hide on use and while a plan awaits confirmation', () => {
   assert.match(source, /AI_EXAMPLES_STORAGE_KEY = 'dsh-schedule-assistant:ai-examples-dismissed'/)
   assert.match(source, /const \[examplesDismissed, setExamplesDismissed\] = useState\(\(\) => readStoredExamplesDismissed\(\)\)/)
+  assert.match(source, /function writeStoredExamplesDismissed\(dismissed = true\)/)
   assert.match(source, /!examplesDismissed \? h\('div', \{ id: 'pc-ai-examples', className: 'pc-examples' \}/)
   assert.match(source, /onClick: \(\) => \{\s*setAiText\(example\)\s*setAiError\(''\)\s*setExamplesDismissed\(true\)\s*writeStoredExamplesDismissed\(\)\s*\}/)
+  assert.match(source, /if \(text === ''\) \{\s*setAiError\(t\('请先描述你的安排。'\)\)\s*setExamplesDismissed\(false\)\s*writeStoredExamplesDismissed\(false\)\s*return\s*\}/)
+  assert.match(source, /setExamplesDismissed\(true\)\s*writeStoredExamplesDismissed\(\)\s*aiBusyRef\.current = true/)
+  assert.doesNotMatch(source, /生成后可逐项确认/)
+  assert.doesNotMatch(source, /或点击一个示例/)
+  assert.doesNotMatch(source, /pc-ai-hint/)
+  const composerStart = source.indexOf("!aiPlan ? h('div', { className: 'pc-ai-compose' }")
+  const textareaAt = source.indexOf("className: 'pc-textarea'", composerStart)
+  const composerEnd = source.indexOf("aiPlan ? h('div', { className: 'pc-plan' }", composerStart)
+  assert.ok(composerStart !== -1 && textareaAt > composerStart && composerEnd > textareaAt,
+    'the AI composer and textarea must be hidden while a plan is awaiting confirmation')
+  assert.match(source, /onClick: \(\) => \{ setAiPlan\(null\); setAiError\(''\); setWarningsExpanded\(false\) \}/)
 })
 
 test('settings page owns model and reasoning selection while AI panel submits stored preferences', () => {
